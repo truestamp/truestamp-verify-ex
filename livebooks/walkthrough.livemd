@@ -8,7 +8,7 @@ SPDX-License-Identifier: Apache-2.0
 ```elixir
 Mix.install([
   {:truestamp_verify,
-   github: "truestamp/truestamp-verify-ex", ref: "4c47210adcd20e14e78303e2e406143863c056ae"},
+   github: "truestamp/truestamp-verify-ex", ref: "eab8975fb4f6f8afed374e5463eed310336be484"},
   {:req, "~> 0.7"},
   {:truestamp_verification,
    github: "truestamp/truestamp-verification",
