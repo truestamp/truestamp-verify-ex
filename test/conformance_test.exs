@@ -22,18 +22,18 @@ defmodule Truestamp.Verify.ConformanceTest do
 
   test "the cases file holds cases" do
     {:ok, cases} = Conformance.cases(Path.join(@vectors, "cases.json"))
-    assert length(cases) >= 482
+    assert length(cases) >= 484
   end
 
   # Pinned: a run against truestamp-verification's main (.github/workflows/upstream.yml)
   # reads another commit, whose cases may number more, and leaves this test out.
   @tag :pinned
-  test "the pinned commit's cases: 482, of them 395 offline and 87 online" do
+  test "the pinned commit's cases: 484, of them 395 offline and 89 online" do
     {:ok, cases} = Conformance.cases(Path.join(@vectors, "cases.json"))
-    assert length(cases) == 482
-    assert Enum.count(cases, &Conformance.online?/1) == 87
+    assert length(cases) == 484
+    assert Enum.count(cases, &Conformance.online?/1) == 89
     assert Enum.count(cases, &(not Conformance.online?(&1))) == 395
-    assert length(Enum.uniq_by(cases, & &1["id"])) == 482
+    assert length(Enum.uniq_by(cases, & &1["id"])) == 484
   end
 
   # Pinned, as above. Section 13.2: a report case gives the run's code only where its point

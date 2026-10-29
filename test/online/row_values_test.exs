@@ -7,12 +7,15 @@ defmodule Truestamp.Verify.Online.RowValuesTest do
   read's `cached` is a boolean, false under a replay, and its `fetched_at` a time, never
   null, an outcome with no answer behind it included; and each reason a row writes, a
   read's and a source's identity note, is the ASCII128 its replay record gives (section
-  13.2), never an Elixir term.
+  13.2), never an Elixir term; and each edge's `sources` are its row's passing outcomes, the
+  k-th the source of the k-th of them (section 11.5).
 
   Then, behind a reader that caches, the read that settles an outcome: its candidate read,
   else the last read made, whatever it answered, else, for a source asked nothing else, its
-  identity read; and a read that gave no answer is `cached` false, stamped with the time its
-  failure came back, by the verifier's clock.
+  identity read; and a read with no usable answer, one that gave none, a found answer that
+  lacks a field the read uses, or an identity read not found or with no identity in its form,
+  is `cached` false, stamped with the time it was tried, when its answer or its failure came
+  back, by the verifier's clock, never with its reader's meta.
   """
 
   use ExUnit.Case, async: true
@@ -110,6 +113,43 @@ defmodule Truestamp.Verify.Online.RowValuesTest do
     assert "reads-identity-stellar-unreachable" in notes
   end
 
+  test "each edge's k-th source is the source of its row's k-th passing outcome" do
+    counts =
+      for kase <- Cases.online(),
+          {:ok, %Report{rows: rows} = report} <- [Conformance.run(kase, Cases.vectors())],
+          map = Report.to_map(report),
+          side <- ["submitted_after", "submitted_before"],
+          %{"part" => part} = edge <- [map[side]] do
+        %{values: %{"outcomes" => outcomes}} =
+          Enum.find(rows, &(&1.step in [:chain, :sources] and &1.part == part))
+
+        passed =
+          for %{"status" => "pass"} = outcome <- outcomes,
+              do: Map.take(outcome, ["cached", "fetched_at", "source"])
+
+        assert edge["sources"] == passed, "#{kase["id"]} #{side}"
+        assert hd(passed)["source"] == edge["source"], kase["id"]
+        length(passed)
+      end
+
+    # Edges resting on one source, and on several, are among them.
+    assert 1 in counts and Enum.any?(counts, &(&1 > 1))
+  end
+
+  # Killed mutant: an outcome resting on its source's unreachable identity read stamped with
+  # the time its row was written, not the time that read was tried.
+  test "a source whose identity read gave no answer stamps one time on each of its rows" do
+    for id <- ["reads-identity-stellar-unreachable", "reads-identity-bitcoin-unreachable"] do
+      stamps =
+        for {_row, %{"reads" => [], "code" => "source_unreachable"} = outcome} <-
+              outcomes(Cases.get!(id)),
+            do: outcome["fetched_at"]
+
+      assert length(stamps) > 1, id
+      assert [_one] = Enum.uniq(stamps), id
+    end
+  end
+
   describe "behind a reader that caches" do
     @item Verification.path("vectors/positive/item.proof.json")
     @keyring Verification.path("vectors/keyring.test.json")
@@ -186,6 +226,108 @@ defmodule Truestamp.Verify.Online.RowValuesTest do
       assert outcome["fetched_at"] == transaction["fetched_at"]
       # The fake reader stamps the identity answer before the run began.
       clocked(outcome["fetched_at"], started, ended)
+    end
+
+    # Killed mutant: a found answer the rule judged unusable written with its reader's meta.
+    test "a cached answer that lacks a field the read uses is cached false, at its own time" do
+      {outcome, started, ended} =
+        stellar_outcome(%{
+          stellar_transaction: fn {:ok, transaction, meta} ->
+            {:ok, transaction, %{meta | cached: true, fetched_at: @cached_at}}
+          end,
+          stellar_ledger: fn {:ok, ledger, meta} ->
+            {:ok, Map.delete(ledger, "closed_at"), %{meta | cached: true, fetched_at: @cached_at}}
+          end
+        })
+
+      assert %{"status" => "skip", "code" => "source_unreachable"} = outcome
+
+      assert [
+               %{"answer" => %{"outcome" => "found"}, "cached" => true} = transaction,
+               %{"answer" => %{"outcome" => "found", "value" => value}} = ledger
+             ] = outcome["reads"]
+
+      refute Map.has_key?(value, "closed_at")
+
+      # The transaction's answer was usable, and keeps its cache's meta; the ledger's was
+      # not, so no cache kept it.
+      assert transaction["fetched_at"] == DateTime.to_iso8601(@cached_at)
+      assert ledger["cached"] == false
+      clocked(ledger["fetched_at"], started, ended)
+      assert outcome["cached"] == false
+      assert outcome["fetched_at"] == ledger["fetched_at"]
+    end
+
+    # Killed mutant: an identity answer judged not found, or with no identity in its form,
+    # written with its reader's meta, which the fake reader stamps before the run began.
+    test "an identity read with no usable answer is cached false, at the time it was tried" do
+      for {answer, why} <- [
+            {fn {:ok, _fields, meta} -> {:error, :not_found, meta} end, "not found"},
+            {fn {:ok, _fields, meta} -> {:ok, %{}, meta} end, "no identity"}
+          ] do
+        {outcome, started, ended} = stellar_outcome(%{stellar_identity: answer})
+
+        assert %{"status" => "skip", "code" => "source_unreachable", "reads" => []} = outcome
+        assert outcome["cached"] == false, why
+        clocked(outcome["fetched_at"], started, ended)
+      end
+    end
+
+    # Killed mutant: an unreachable read stamped with the time its row was written, after
+    # the next source was read, not the time its own failure came back.
+    test "an unreachable read is stamped after its own call and before the next read's" do
+      parent = self()
+      {module, state} = FakeReader.from_replay(@replay, sources: ["a", "b"])
+      sources = {:ok, ["a", "b"], :first}
+
+      # Each Stellar transaction read tells the test when it was called.
+      timed = fn {id, _network, _kind, params}, answer ->
+        fn ->
+          send(parent, {:called, id, params, DateTime.utc_now()})
+          answer
+        end
+      end
+
+      answers =
+        Map.new(state.answers, fn
+          {{"a", _network, :stellar_transaction, _params} = key, _answer} ->
+            {key, timed.(key, {:error, :timeout})}
+
+          {{"b", _network, :stellar_transaction, _params} = key, answer} ->
+            {key, timed.(key, answer)}
+
+          other ->
+            other
+        end)
+
+      reader =
+        {module,
+         %{
+           state
+           | answers: answers,
+             sources: %{{"stellar", "testnet"} => sources, {"bitcoin", "regtest"} => sources}
+         }}
+
+      options = [environment: :test, trust: {:keyring_file, @keyring}, networks: @pins]
+      {:ok, %Report{rows: rows}} = Verify.verify_file(@item, [reader: reader] ++ options)
+
+      %{values: %{"outcomes" => [a, b]}} =
+        Enum.find(rows, &(&1.step == :chain and &1.part == "/commitments/stellar"))
+
+      assert %{"source" => "a", "code" => "source_unreachable"} = a
+      assert %{"source" => "b", "status" => "pass"} = b
+      assert [%{"answer" => %{"outcome" => "unreachable"}} = unreachable] = a["reads"]
+      {:ok, stamped, 0} = DateTime.from_iso8601(unreachable["fetched_at"])
+
+      # The calls of this row's read by each source, told apart by the transaction read from
+      # those of any other row.
+      params = Map.delete(unreachable["read"], "kind") |> Map.delete("network")
+      assert_received {:called, "a", ^params, a_called}
+      assert_received {:called, "b", ^params, b_called}
+
+      assert DateTime.compare(stamped, a_called) != :lt
+      assert DateTime.compare(stamped, b_called) != :gt
+      assert a["fetched_at"] == unreachable["fetched_at"]
     end
 
     test "an identity read that gave no answer settles the outcome of a source asked nothing" do

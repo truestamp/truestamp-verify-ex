@@ -1,5 +1,5 @@
 {
-  "commit": "51dbf0343b06cb52d8531dc2fb18f2f728010afc",
+  "commit": "2e526c881be4e4f850094977ea80c05a5edd2551",
   "files": {
     "spec/constants.json": "16501d3d455ab90d476957b1923d112814c6280279f58311d5e389a4d105ee9a",
     "spec/constructions/c0d70826d7501d5089184d1947bad3dcc33c3172269d425f16fc0025ed07df49.json": "c0d70826d7501d5089184d1947bad3dcc33c3172269d425f16fc0025ed07df49",
@@ -13,8 +13,8 @@
     "spec/reason-codes.json": "d739dfe1a4fc43deea4e6fc6f4ae4a5cf73a885384aafceaba5caa0a7a62a26e",
     "spec/schema.json": "94ddfbf20a04d8a2ca5d23a32bf72112d016407e0ce9fcd8252acebb51902a55",
     "spec/small-order-keys.json": "ffce98a8251ba283a9a5fb1f9e50fd4ae416a740db6a596652068e814c4a8dcc",
-    "spec/value-classes.json": "13ad22e3e027b63acf5c3b3f371bfb352eda147e37a091b725d77f575b388de0"
+    "spec/value-classes.json": "a69285a5c1b514330275eb777234b2b3f49feea890c409c35e5cdafcb7fe715a"
   },
-  "manifest_sha256": "c6567646d500f79d276d2d5ca82adc27b834b95d7d9e1087ce1af09be99b1e88",
+  "manifest_sha256": "4c940ca3d69ad8b7870f1cd3d7799d90311c3ae4cea5b3f52bbfa515c1eab494",
   "repository": "https://github.com/truestamp/truestamp-verification"
 }

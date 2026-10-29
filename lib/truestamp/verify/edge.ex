@@ -116,8 +116,9 @@ defmodule Truestamp.Verify.Edge do
 
   @doc """
   The sources the edge rests on, in their network's order, each with its read that gave the
-  candidate (section 11.5): those of a row read from several sources, or the edge's own
-  source alone.
+  candidate (section 11.5): those of a row read from several sources, the k-th the source of
+  the k-th object of the row's `outcomes` whose status is `pass`, or the edge's own source
+  alone.
   """
   @spec sources(t()) :: [source_read()]
   def sources(%__MODULE__{sources: [_ | _] = sources}), do: sources

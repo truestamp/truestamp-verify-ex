@@ -30,13 +30,18 @@ SPDX-License-Identifier: Apache-2.0
 - A cached best-chain Bitcoin block at a height stands when its meta's `tip_height` is at
   least that height plus BITCOIN_FINALITY, as SPEC.md 10.4 allows; one with no tip, or a
   shorter one, is refused.
-- Follows truestamp-verification at 51dbf0343b06cb52d8531dc2fb18f2f728010afc, and passes
-  its 482 cases (395 offline, 87 online): `@verification_ref`, `priv/spec.source` and the
+- Follows truestamp-verification at 2e526c881be4e4f850094977ea80c05a5edd2551, and passes
+  its 484 cases (395 offline, 89 online): `@verification_ref`, `priv/spec.source` and the
   walkthrough's vectors move to that commit. `Conformance.output/2` gives a report's code
   where a case's expected output gives one (`Conformance.output_options/1`), and
   `Conformance.compare/3` compares it. The docs follow its text: a `txoutproof`'s walk
   reaches every flag octet, the bits after the last one used zero; an answer is judged on
-  the fields its rule reads at that point; a conformance case names no keyring origin.
+  the fields its rule reads at that point; a conformance case names no keyring origin; an
+  outcome that ends `skip source_unreachable` is settled by its last read, and a read that
+  gave no answer is stamped with the time it was tried; an edge's k-th source is that of
+  its row's k-th passing outcome.
+- plug_crypto, which only the tests use (through plug), moves from 2.2.0 to 2.2.1 for a
+  security advisory (EEF-CVE-2026-105963).
 - `Readers.Replay` names a network's one source `:replay`, an atom no source name can
   spell, so a source a case names `"replay"` reads only the records that name it.
 - `Readers.HTTP.new/1` takes NIST's one source with any number of options, and still
@@ -50,6 +55,11 @@ SPDX-License-Identifier: Apache-2.0
   candidate is settled by the last read made, whatever it answered, and by the identity
   read only for a source asked nothing else. An unreachable reason is an ASCII128 that says
   why, such as `HTTP 503`, never an Elixir term, in each read and in each identity note.
+- A read the rule judges to give no usable answer is written as one, as SPEC.md 10.4 says:
+  a found answer that lacks a field the read uses, which leaves its outcome `skip
+  source_unreachable`, and an identity answer not found or with no identity in its form,
+  are `cached` false with the time they were tried, by the verifier's clock, never their
+  reader's meta.
 - A run keeps no unreachable answer, as SPEC.md 10.4 says: a later row that needs the same
   read reads again, and uses that answer.
 - `Readers.Replay` counts as a source only a named source whose identity read the file

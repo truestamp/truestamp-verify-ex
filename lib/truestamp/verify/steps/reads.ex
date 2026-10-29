@@ -122,9 +122,11 @@ defmodule Truestamp.Verify.Steps.Reads do
   end
 
   defp outcome(source, %Outcome{} = result, network) do
+    last = length(result.answers) - 1
+
     reads =
-      for {kind, params, answer, answered_at} <- result.answers,
-          do: read(kind, params, answer, answered_at, network)
+      for {{kind, params, answer, answered_at}, index} <- Enum.with_index(result.answers),
+          do: read(kind, params, answer, answered_at, network, usable?(result, index, last))
 
     {cached, fetched_at} = settled(source, result, reads)
 
@@ -139,30 +141,43 @@ defmodule Truestamp.Verify.Steps.Reads do
     |> put(result.candidate, "candidate", &candidate_value/1)
   end
 
+  # Whether the read at `index` gave a usable answer, by the rule's own judgement: a rule
+  # reads nothing after its outcome is settled, so an outcome `skip source_unreachable`
+  # judged its last read to have given no usable answer, whether that read was unreachable
+  # or gave an answer that lacks a field the read uses (section 10.4).
+  defp usable?(%Outcome{code: :source_unreachable}, last, last), do: false
+  defp usable?(_result, _index, _last), do: true
+
   # One read of a source, its `read` and `answer` in the form of a replay record (section
-  # 13.2), with the `cached` and `fetched_at` of its answer. An unreachable read gave no
-  # answer, so none came from a cache: its `cached` is false, and its `fetched_at` is when
-  # its failure came back, by the verifier's clock (section 10.4, what a row read).
-  defp read(kind, params, answer, answered_at, network) do
+  # 13.2), with the `cached` and `fetched_at` of its answer. A read with no usable answer,
+  # an unreachable one or one the rule judged unusable, kept no answer of a cache: its
+  # `cached` is false, and its `fetched_at` is the time it was tried, when its answer or its
+  # failure came back, by the verifier's clock (section 10.4, what a row read).
+  defp read(kind, params, answer, answered_at, network, usable?) do
     read = Map.put(params, "kind", Atom.to_string(kind))
     read = if network, do: Map.put(read, "network", network), else: read
     values = Answer.to_values(answer)
 
+    {cached, fetched_at} =
+      if usable? and Map.has_key?(values, "fetched_at"),
+        do: {values["cached"], values["fetched_at"]},
+        else: {false, DateTime.to_iso8601(answered_at)}
+
     %{
       "answer" => Map.take(values, ["outcome", "reason", "value"]),
-      "cached" => Map.get(values, "cached", false),
-      "fetched_at" => values["fetched_at"] || DateTime.to_iso8601(answered_at),
+      "cached" => cached,
+      "fetched_at" => fetched_at,
       "read" => read
     }
   end
 
-  # The `cached` and `fetched_at` of the read that settled a source's outcome: its candidate
-  # read, else the last read made, whatever it answered, since a rule reads nothing after
-  # its outcome is settled, else, for a source asked nothing else, its identity read. An
-  # outcome that ends unreachable is settled by a read that gave no answer: `cached` false,
-  # and the time its failure came back. A source with no identity read, NIST's, whose rule
-  # read nothing, gave no answer either: `cached` false, and the time of the row, by the
-  # verifier's clock.
+  # The `cached` and `fetched_at` of the read that settled a source's outcome (section 10.4):
+  # its candidate read, else the last read made, whatever it answered, since a rule reads
+  # nothing after its outcome is settled, so the last read for an outcome that ends `skip
+  # source_unreachable`, else, for a source asked nothing else, its identity read. A read
+  # that gave no usable answer is `cached` false, with the time it was tried, as `read/6`
+  # and the frame write it. A source with no identity read, NIST's, whose rule read nothing,
+  # gave no answer either: `cached` false, and the time of the row, by the verifier's clock.
   defp settled(_source, %Outcome{candidate: %{} = edge}, _reads),
     do: {edge.cached, DateTime.to_iso8601(edge.fetched_at)}
 

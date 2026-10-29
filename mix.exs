@@ -10,7 +10,7 @@ defmodule Truestamp.Verify.MixProject do
   # The commit of truestamp-verification (SPEC.md, spec/ and vectors/) this library conforms
   # to. `priv/spec/` mirrors that commit's spec/ (scripts/sync_spec.exs), and the tests read
   # its vectors/ through the test-only dependency below.
-  @verification_ref "51dbf0343b06cb52d8531dc2fb18f2f728010afc"
+  @verification_ref "2e526c881be4e4f850094977ea80c05a5edd2551"
 
   def project do
     [

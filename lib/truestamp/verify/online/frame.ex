@@ -25,7 +25,7 @@ defmodule Truestamp.Verify.Online.Frame do
   # The frame maps each `{chain, network}` (`{"nist", nil}` for NIST) to its policy and its
   # sources, each with the outcome of its identity read and that read's meta, which a row
   # whose source was asked nothing else reports (section 10.4, what a row read): for an
-  # identity read that gave no answer, `cached` false and the time its failure came back.
+  # identity read that gave no usable answer, `cached` false and the time it was tried.
 
   alias Truestamp.Verify.{Chains, Config}
   alias Truestamp.Verify.Online.{Answer, Reads}
@@ -136,8 +136,8 @@ defmodule Truestamp.Verify.Online.Frame do
 
     judged =
       for {source, {answer, answered_at}} <- Enum.zip(entry.sources, answers) do
-        {%{source | identity_meta: meta(answer, answered_at)},
-         judge(module, answer, network == production)}
+        judgement = judge(module, answer, network == production)
+        {%{source | identity_meta: meta(judgement, answer, answered_at)}, judgement}
       end
 
     if Enum.any?(judged, &match?({_source, :forbidden}, &1)),
@@ -155,9 +155,14 @@ defmodule Truestamp.Verify.Online.Frame do
     {answer, DateTime.utc_now()}
   end
 
-  defp meta({:found, _fields, meta}, _answered_at), do: meta
-  defp meta({:not_found, meta}, _answered_at), do: meta
-  defp meta({:unreachable, _reason}, answered_at), do: %{cached: false, fetched_at: answered_at}
+  # The meta of an identity read, by its judgement: a confirmed identity's answer keeps its
+  # own; a read with no usable answer, unreachable, not found or with no identity in its
+  # form, kept no answer of a cache, so it is `cached` false with the time it was tried,
+  # when its answer or its failure came back (section 10.4, what a row read).
+  defp meta(:ok, {:found, _fields, meta}, _answered_at), do: meta
+
+  defp meta(_no_usable_answer, _answer, answered_at),
+    do: %{cached: false, fetched_at: answered_at}
 
   # Section 9: `{:at_least, n}` with n from 1 to the number of the network's sources.
   defp policy?(policy, _count) when policy in [:first, :all], do: true

@@ -172,6 +172,39 @@ defmodule Truestamp.Verify.ConformanceModuleTest do
                  @vectors
                )
     end
+
+    # Killed mutant: an edge compared by its instant alone, its basis ignored, under which a
+    # tie broken toward the wrong edge at the same instant goes unseen.
+    test "an edge at the expected instant on another basis differs" do
+      kase = Cases.get!("window-submitted_after_tie")
+      expected = kase["expected"]
+
+      assert %{"basis" => "bitcoin_median_time_read", "instant" => instant} =
+               expected["submitted_after"]
+
+      output = Map.delete(expected, "trace")
+
+      assert Conformance.compare(%{"expected" => Map.delete(expected, "trace")}, output, @vectors) ==
+               :ok
+
+      other = %{"basis" => "stellar_ledger_close_read", "instant" => instant}
+
+      assert {:error, "submitted_after: " <> _} =
+               Conformance.compare(
+                 %{"expected" => Map.delete(expected, "trace")},
+                 Map.put(output, "submitted_after", other),
+                 @vectors
+               )
+
+      before = Map.put(expected["submitted_before"], "basis", "bitcoin_median_time_read")
+
+      assert {:error, "submitted_before: " <> _} =
+               Conformance.compare(
+                 %{"expected" => Map.delete(expected, "trace")},
+                 Map.put(output, "submitted_before", before),
+                 @vectors
+               )
+    end
   end
 
   describe "the run's code of a report case (sections 13.1 and 13.2)" do

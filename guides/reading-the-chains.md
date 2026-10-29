@@ -130,12 +130,15 @@ Every CHAIN and SOURCES row of an online run says what it read (section 10.4), i
 object for each source the row asked, with that source's status, code, candidate and every
 read made of it. Each outcome and each read gives `cached`, false for a live read and for a
 read that gave no answer, never null, and `fetched_at`, when its answer came back, or for a
-read that gave none, when its failure did, by the verifier's clock. An outcome's are those
-of its candidate read, else of the last read made of that source, else, for a source asked
-nothing else, of its identity read. Each unreachable read gives its `reason`, an ASCII128
-that says why, such as `HTTP 503` (`Truestamp.Verify.Online.Answer.describe/1`).
-An edge drawn from several sources names each of them in `sources`, and the command's
-summary says which it was read from.
+read that gave none, the time it was tried, when its failure came back, by the verifier's
+clock. An outcome's are those of the read that settled it: its candidate read, else the
+last read made of that source, as for an outcome that ends `skip source_unreachable`, else,
+for a source asked nothing else, its identity read. Each unreachable read gives its
+`reason`, an ASCII128 that says why, such as `HTTP 503`
+(`Truestamp.Verify.Online.Answer.describe/1`). An edge drawn from several sources names
+each of them in `sources`, the k-th the source of the k-th outcome of its row that passed,
+so in its network's order (section 11.5), and the command's summary says which it was read
+from.
 
 ## Deadlines and caching
 

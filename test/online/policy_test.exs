@@ -110,6 +110,20 @@ defmodule Truestamp.Verify.Online.PolicyTest do
                Edge.to_map(combined.candidate)
     end
 
+    # Killed mutant: the edge's sources sorted by their names, not kept in network order.
+    test "the edge's sources are in its network's order, not their names' order" do
+      outcomes = %{"y" => pass(edge(100, "y")), "x" => pass(edge(100, "x", cached: true))}
+
+      for policy <- [:all, {:at_least, 2}] do
+        {combined, _used} = Policy.combine(policy, ["y", "x"], &Map.fetch!(outcomes, &1))
+
+        assert verdict(combined) == {:pass, nil}
+        assert combined.candidate.source == "y"
+        refute combined.candidate.cached
+        assert Enum.map(Edge.sources(combined.candidate), & &1.source) == ["y", "x"]
+      end
+    end
+
     test "passes with no candidate pass with none" do
       assert combine(:all, [pass(), pass()]).candidate == nil
     end
