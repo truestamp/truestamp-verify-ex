@@ -464,6 +464,31 @@ defmodule Truestamp.Verify.Online.RuleTest do
       assert {outcome.status, outcome.code} == {:skip, :not_held_by_source}
     end
 
+    # Killed by an outcome that leaves its marks in the order made last first, and by
+    # `read/3` marking a found answer it records.
+    test "the outcome marks, in ascending order, each read that gave no usable answer" do
+      read = fn
+        :stellar_root, _params -> {:unreachable, :timeout}
+        :stellar_transaction, _params -> {:found, %{}, FakeReader.meta()}
+        :stellar_ledger, _params -> {:found, %{}, FakeReader.meta()}
+      end
+
+      context = Rule.new(read, part: "/p")
+      {_answer, context} = Rule.read(context, :stellar_root, %{})
+      {_answer, context} = Rule.read(context, :stellar_transaction, %{})
+      {_answer, context} = Rule.read(context, :stellar_ledger, %{})
+
+      assert Rule.skip(context, :source_unreachable).unusable == [0]
+      assert Rule.pass(context).unusable == [0]
+
+      outcome = Rule.unusable(context, %{"unusable" => ["closed_at"]})
+
+      assert {outcome.status, outcome.code, outcome.unusable} ==
+               {:skip, :source_unreachable, [0, 2]}
+
+      assert outcome.values["unusable"] == ["closed_at"]
+    end
+
     test "a function that raises raises through the rule" do
       read = fn _kind, _params -> raise "boom" end
 

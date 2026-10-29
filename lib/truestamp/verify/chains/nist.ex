@@ -74,7 +74,7 @@ defmodule Truestamp.Verify.Chains.Nist do
             Rule.fail(context, :entropy_mismatch, %{"differs" => names})
 
           {:unusable, names} ->
-            Rule.skip(context, :source_unreachable, %{"unusable" => names})
+            Rule.unusable(context, %{"unusable" => names})
         end
 
       {:not_found, _meta} ->

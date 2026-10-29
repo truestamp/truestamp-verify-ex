@@ -77,8 +77,8 @@ Truestamp.Verify.Readers.HTTP.default(
 
 A reader answers every read itself. It has two callbacks: `sources/3` names the sources it
 has for a chain and network, with their policy, and `read/5` makes one read from one of
-them. The engine calls `read/5` once per read and source, keeps the answer for the rest of
-the run, and turns a reader that raises, throws or exits into an unreachable read, so a
+them. The engine calls `read/5` once per read and source, keeps a usable answer for the rest
+of the run, and turns a reader that raises, throws or exits into an unreachable read, so a
 reader need not guard against its own failures.
 
 A read can run in a task rather than in the caller's process: step 0's identity reads run at

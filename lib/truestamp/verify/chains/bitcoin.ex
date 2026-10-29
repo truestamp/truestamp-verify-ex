@@ -351,7 +351,7 @@ defmodule Truestamp.Verify.Chains.Bitcoin do
     case fields |> Answer.field("hash", :hex64) |> Rule.compare(header_hash) do
       :ok -> Rule.pass(context)
       :contradiction -> Rule.fail(context, :chain_mismatch, %{"differs" => ["hash"]})
-      :unusable -> Rule.skip(context, :source_unreachable, %{"unusable" => ["hash"]})
+      :unusable -> Rule.unusable(context, %{"unusable" => ["hash"]})
     end
   end
 
@@ -374,7 +374,7 @@ defmodule Truestamp.Verify.Chains.Bitcoin do
             {:final, context}
 
           :error ->
-            Rule.skip(context, :source_unreachable, %{"unusable" => ["height"]})
+            Rule.unusable(context, %{"unusable" => ["height"]})
         end
 
       # A tip is never not found (section 13.2); a source that says so leaves the row as
@@ -399,7 +399,7 @@ defmodule Truestamp.Verify.Chains.Bitcoin do
         case Rule.decide(checks) do
           :ok -> {:ok, context}
           {:contradiction, names} -> Rule.fail(context, :chain_mismatch, %{"differs" => names})
-          {:unusable, names} -> Rule.skip(context, :source_unreachable, %{"unusable" => names})
+          {:unusable, names} -> Rule.unusable(context, %{"unusable" => names})
         end
 
       other ->
@@ -416,7 +416,7 @@ defmodule Truestamp.Verify.Chains.Bitcoin do
       {:found, fields, meta} ->
         case Answer.field(fields, "median_time_past", :unix_time) do
           {:ok, seconds} -> Rule.pass(context, edge(seconds, :before, context.part, meta))
-          :error -> Rule.skip(context, :source_unreachable, %{"unusable" => ["median_time_past"]})
+          :error -> Rule.unusable(context, %{"unusable" => ["median_time_past"]})
         end
 
       other ->
@@ -460,7 +460,7 @@ defmodule Truestamp.Verify.Chains.Bitcoin do
             Rule.fail(context, :entropy_mismatch, %{"differs" => names})
 
           {:unusable, names} ->
-            Rule.skip(context, :source_unreachable, %{"unusable" => names})
+            Rule.unusable(context, %{"unusable" => names})
         end
 
       other ->

@@ -16,7 +16,8 @@ defmodule Truestamp.Verify.Online.Reads do
   #   `tip_height`, the source's tip it was read under, of at least g + BITCOIN_FINALITY,
   #   and refused otherwise;
   # - one found or not-found answer per read for the whole run (the spec allows it), kept
-  #   in the run; an unreachable answer is not kept, so a later row reads again;
+  #   in the run; an answer judged to give no usable answer, unreachable or found but
+  #   unusable to its rule, is not kept, so a later row reads again;
   # - a deadline over the whole online run: a read past it is unreachable.
 
   alias Truestamp.Verify.Online.Answer

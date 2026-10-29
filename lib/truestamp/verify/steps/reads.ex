@@ -21,8 +21,10 @@ defmodule Truestamp.Verify.Steps.Reads do
   #
   # A source whose identity read gave no usable answer at step 0 serves no read: its outcome
   # is `skip source_unreachable`, with no read made. Every found or not-found answer is kept
-  # in the run, so a later row that needs the same read uses it; an unreachable answer is
-  # not kept, and a later row reads again (section 10.4, "no cache keeps the answer").
+  # in the run, so a later row that needs the same read uses it; an answer the engine judged
+  # to give no usable answer, unreachable or found but unusable to its rule
+  # (`Rule.Outcome`'s `unusable`), is not kept, and a later row reads again (section 10.4,
+  # "no cache keeps the answer").
 
   alias Truestamp.Verify.{Edge, Row, Run}
   alias Truestamp.Verify.Online.{Answer, Policy, Reads, Rule}
@@ -86,11 +88,13 @@ defmodule Truestamp.Verify.Steps.Reads do
 
   defp remember(run, {_chain, network}, per_source) do
     reads =
-      for {%{id: id}, %Outcome{answers: answers}} <- per_source,
-          {kind, params, answer, _answered_at} <- answers,
-          not match?({:unreachable, _reason}, answer),
-          into: run.reads,
-          do: {{id, network, kind, params}, answer}
+      for {%{id: id}, %Outcome{answers: answers, unusable: unusable}} <- per_source,
+          {{kind, params, answer, _answered_at}, index} <- Enum.with_index(answers),
+          reduce: run.reads do
+        reads ->
+          key = {id, network, kind, params}
+          if index in unusable, do: Map.delete(reads, key), else: Map.put(reads, key, answer)
+      end
 
     %{run | reads: reads}
   end
@@ -122,11 +126,9 @@ defmodule Truestamp.Verify.Steps.Reads do
   end
 
   defp outcome(source, %Outcome{} = result, network) do
-    last = length(result.answers) - 1
-
     reads =
       for {{kind, params, answer, answered_at}, index} <- Enum.with_index(result.answers),
-          do: read(kind, params, answer, answered_at, network, usable?(result, index, last))
+          do: read(kind, params, answer, answered_at, network, index not in result.unusable)
 
     {cached, fetched_at} = settled(source, result, reads)
 
@@ -141,25 +143,19 @@ defmodule Truestamp.Verify.Steps.Reads do
     |> put(result.candidate, "candidate", &candidate_value/1)
   end
 
-  # Whether the read at `index` gave a usable answer, by the rule's own judgement: a rule
-  # reads nothing after its outcome is settled, so an outcome `skip source_unreachable`
-  # judged its last read to have given no usable answer, whether that read was unreachable
-  # or gave an answer that lacks a field the read uses (section 10.4).
-  defp usable?(%Outcome{code: :source_unreachable}, last, last), do: false
-  defp usable?(_result, _index, _last), do: true
-
   # One read of a source, its `read` and `answer` in the form of a replay record (section
-  # 13.2), with the `cached` and `fetched_at` of its answer. A read with no usable answer,
-  # an unreachable one or one the rule judged unusable, kept no answer of a cache: its
-  # `cached` is false, and its `fetched_at` is the time it was tried, when its answer or its
-  # failure came back, by the verifier's clock (section 10.4, what a row read).
+  # 13.2), with the `cached` and `fetched_at` of its answer. A read the engine marked as
+  # giving no usable answer (`Rule.Outcome`'s `unusable`), an unreachable one or one the
+  # rule judged unusable, kept no answer of a cache: its `cached` is false, and its
+  # `fetched_at` is the time it was tried, when its answer or its failure came back, by the
+  # verifier's clock (section 10.4, what a row read).
   defp read(kind, params, answer, answered_at, network, usable?) do
     read = Map.put(params, "kind", Atom.to_string(kind))
     read = if network, do: Map.put(read, "network", network), else: read
     values = Answer.to_values(answer)
 
     {cached, fetched_at} =
-      if usable? and Map.has_key?(values, "fetched_at"),
+      if usable?,
         do: {values["cached"], values["fetched_at"]},
         else: {false, DateTime.to_iso8601(answered_at)}
 

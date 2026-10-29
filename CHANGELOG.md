@@ -62,5 +62,12 @@ SPDX-License-Identifier: Apache-2.0
   reader's meta.
 - A run keeps no unreachable answer, as SPEC.md 10.4 says: a later row that needs the same
   read reads again, and uses that answer.
+- The engine marks each read that gave no usable answer as its rule judges it:
+  `Online.Rule.read/3` marks every unreachable answer, and a rule marks a found answer that
+  lacks a field the read uses with the new `Online.Rule.unusable/2`, which ends `skip
+  source_unreachable`; `Online.Rule.Outcome` lists the marked reads in `unusable`. A row
+  writes exactly those reads `cached` false with the time they were tried, whatever the
+  outcome's code, and a run keeps none of their answers, so a later read of the same object
+  reaches the reader again, as SPEC.md 10.4 says no cache keeps the answer.
 - `Readers.Replay` counts as a source only a named source whose identity read the file
   holds.

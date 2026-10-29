@@ -17,8 +17,8 @@ reads gave.
 Every read goes through a `Truestamp.Verify.Reader`, given with the `:reader` option. The
 engine owns every judgement: it judges each answer on the fields its rule reads at that
 point (SPEC.md section 10.4), refuses a cached answer where the spec requires a live read,
-keeps one found or not-found answer per read for the whole run, and none that was
-unreachable, and turns a reader that crashes into an unreachable read. A reader only fetches.
+keeps one found or not-found answer per read for the whole run, and none that gave no
+usable answer, and turns a reader that crashes into an unreachable read. A reader only fetches.
 
 The reads are named as the replay files of section 13.2 name them, so a reader can be
 anything that can answer them: the bundled HTTP sources, a cache in front of them, an

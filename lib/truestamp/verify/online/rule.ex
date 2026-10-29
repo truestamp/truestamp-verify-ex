@@ -10,7 +10,7 @@ defmodule Truestamp.Verify.Online.Rule do
   `Truestamp.Verify.EntropySource`) writes a rule as a pure function of a context and the
   value the proof carries. It reads through `read/3`, which threads the context so that
   every read and its answer are recorded for the row's `values`, and it ends with `pass/2`,
-  `fail/3` or `skip/3`.
+  `fail/3`, `skip/3` or `unusable/2`.
 
   ## Judging one entry outside a run
 
@@ -74,7 +74,8 @@ defmodule Truestamp.Verify.Online.Rule do
   made, as `read/3` records it. What differs from a run is only what a run adds around the
   rule: SHAPE and DERIVE before it, several sources combined by a policy
   (`Truestamp.Verify.Online.Policy`), the identity confirmation, and one found or
-  not-found answer per read kept across the run's rows. Each call of a rule reads afresh.
+  not-found answer per read, that no rule judged to give no usable answer, kept across the
+  run's rows. Each call of a rule reads afresh.
 
   ### What a run checks first
 
@@ -136,7 +137,7 @@ defmodule Truestamp.Verify.Online.Rule do
         }
 
   @enforce_keys [:read, :part]
-  defstruct [:read, :part, top_level?: true, reads: [], answers: []]
+  defstruct [:read, :part, top_level?: true, reads: [], answers: [], unusable: []]
 
   defmodule Outcome do
     @moduledoc """
@@ -147,6 +148,12 @@ defmodule Truestamp.Verify.Online.Rule do
     answered_at}`: `answered_at` is when its answer, or its failure, came back, by the
     verifier's clock, the `fetched_at` a row writes for a read that gave no answer (SPEC.md
     section 10.4, what a row read).
+
+    `unusable` holds the index in `answers`, in ascending order, of each read that gave no
+    usable answer, by the engine's judgement: every unreachable answer, marked as `read/3`
+    records it, and each found answer the rule judged to lack a field the read uses, marked
+    by `unusable/2`. A run writes each of these reads `cached` false, with its
+    `answered_at`, and keeps none of their answers for a later row (section 10.4).
     """
 
     @type t :: %__MODULE__{
@@ -154,11 +161,12 @@ defmodule Truestamp.Verify.Online.Rule do
             code: atom() | nil,
             values: map(),
             candidate: Edge.t() | nil,
-            answers: [{atom(), map(), Answer.t(), DateTime.t()}]
+            answers: [{atom(), map(), Answer.t(), DateTime.t()}],
+            unusable: [non_neg_integer()]
           }
 
     @enforce_keys [:status, :code, :values]
-    defstruct [:status, :code, :values, candidate: nil, answers: []]
+    defstruct [:status, :code, :values, candidate: nil, answers: [], unusable: []]
   end
 
   @type outcome :: Outcome.t()
@@ -293,7 +301,8 @@ defmodule Truestamp.Verify.Online.Rule do
 
   @doc """
   Makes the read of `kind` with `params`, and records it, its answer, and when the answer
-  came back, by the verifier's clock.
+  came back, by the verifier's clock. An unreachable answer is marked as a read that gave no
+  usable answer (`t:Truestamp.Verify.Online.Rule.Outcome.t/0`, `unusable`).
   """
   @spec read(context(), atom(), map()) :: {Answer.t(), context()}
   def read(%__MODULE__{read: read, reads: reads, answers: answers} = context, kind, params)
@@ -304,13 +313,21 @@ defmodule Truestamp.Verify.Online.Rule do
     record =
       Map.merge(%{"kind" => Atom.to_string(kind), "params" => params}, Answer.to_values(answer))
 
-    {answer,
-     %{
-       context
-       | reads: [record | reads],
-         answers: [{kind, params, answer, answered_at} | answers]
-     }}
+    context = %{
+      context
+      | reads: [record | reads],
+        answers: [{kind, params, answer, answered_at} | answers]
+    }
+
+    case answer do
+      {:unreachable, _reason} -> {answer, mark(context)}
+      _answer -> {answer, context}
+    end
   end
+
+  # Marks the last read made as one that gave no usable answer.
+  defp mark(%__MODULE__{answers: [_last | earlier], unusable: unusable} = context),
+    do: %{context | unusable: [length(earlier) | unusable]}
 
   @doc "The rule passes, with its candidate when it gives one."
   @spec pass(context(), Edge.t() | nil) :: outcome()
@@ -323,7 +340,8 @@ defmodule Truestamp.Verify.Online.Rule do
       code: nil,
       values: values,
       candidate: candidate,
-      answers: Enum.reverse(context.answers)
+      answers: Enum.reverse(context.answers),
+      unusable: Enum.reverse(context.unusable)
     }
   end
 
@@ -334,7 +352,8 @@ defmodule Truestamp.Verify.Online.Rule do
       status: :fail,
       code: code,
       values: values(context, values),
-      answers: Enum.reverse(context.answers)
+      answers: Enum.reverse(context.answers),
+      unusable: Enum.reverse(context.unusable)
     }
 
   @doc "The rule settles nothing: a skip with `code`; `values` say why."
@@ -344,8 +363,22 @@ defmodule Truestamp.Verify.Online.Rule do
       status: :skip,
       code: code,
       values: values(context, values),
-      answers: Enum.reverse(context.answers)
+      answers: Enum.reverse(context.answers),
+      unusable: Enum.reverse(context.unusable)
     }
+
+  @doc """
+  The rule judges the found answer of its last read to give no usable answer, since it lacks
+  a field the read uses or holds one out of its class (section 10.4): that read is marked as
+  one that gave no usable answer (`t:Truestamp.Verify.Online.Rule.Outcome.t/0`,
+  `unusable`), and the outcome is `skip source_unreachable`; `values` say which fields.
+  """
+  @spec unusable(context(), map()) :: outcome()
+  def unusable(
+        %__MODULE__{answers: [{_kind, _params, {:found, _fields, _meta}, _at} | _]} = context,
+        values \\ %{}
+      ),
+      do: context |> mark() |> skip(:source_unreachable, values)
 
   defp values(%__MODULE__{reads: reads}, values),
     do: Map.put(values, "reads", Enum.reverse(reads))
