@@ -30,16 +30,22 @@ SPDX-License-Identifier: Apache-2.0
 - A cached best-chain Bitcoin block at a height stands when its meta's `tip_height` is at
   least that height plus BITCOIN_FINALITY, as SPEC.md 10.4 allows; one with no tip, or a
   shorter one, is refused.
-- Follows truestamp-verification at 2e526c881be4e4f850094977ea80c05a5edd2551, and passes
-  its 484 cases (395 offline, 89 online): `@verification_ref`, `priv/spec.source` and the
-  walkthrough's vectors move to that commit. `Conformance.output/2` gives a report's code
-  where a case's expected output gives one (`Conformance.output_options/1`), and
-  `Conformance.compare/3` compares it. The docs follow its text: a `txoutproof`'s walk
-  reaches every flag octet, the bits after the last one used zero; an answer is judged on
-  the fields its rule reads at that point; a conformance case names no keyring origin; an
-  outcome that ends `skip source_unreachable` is settled by its last read, and a read that
-  gave no answer is stamped with the time it was tried; an edge's k-th source is that of
-  its row's k-th passing outcome.
+- Follows truestamp-verification at 2aeabe4dde6c3ac2e5f898057ef35ccc34de4a6e, and passes its
+  484 cases (395 offline, 89 online): `@verification_ref`, `priv/spec/`, `priv/spec.source`
+  and the walkthrough's vectors move to that commit. The compiled pin holds Truestamp's
+  production key, 77e51f02, so offline under `prod` a sound production proof that key signed
+  is `:internally_consistent`, attributed to `"truestamp"`, and a proof that carries any
+  other key fails KEY_BINDING with `key_binding_failed`. A keyring file or configured
+  keyring that holds a non-production key, the staging key 0df0ebbb among them, is refused
+  under `prod` (`configuration_error`, the load check `:nonproduction_key`); read online,
+  such a keyring is a failed read, and KEY_BINDING fails with `keyring_unavailable`.
+  `Conformance.output/2` gives a report's code where a case's expected output gives one
+  (`Conformance.output_options/1`), and `Conformance.compare/3` compares it. The docs follow
+  its text: a `txoutproof`'s walk reaches every flag octet, the bits after the last one used
+  zero; an answer is judged on the fields its rule reads at that point; a conformance case
+  names no keyring origin; an outcome that ends `skip source_unreachable` is settled by its
+  last read, and a read that gave no answer is stamped with the time it was tried; an edge's
+  k-th source is that of its row's k-th passing outcome.
 - plug_crypto, which only the tests use (through plug), moves from 2.2.0 to 2.2.1 for a
   security advisory (EEF-CVE-2026-105963).
 - `Readers.Replay` names a network's one source `:replay`, an atom no source name can

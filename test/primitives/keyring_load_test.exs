@@ -14,6 +14,11 @@ defmodule Truestamp.Verify.KeyringLoadTest do
 
   @root Truestamp.Verify.Test.Verification.root()
 
+  # Truestamp's production key, the one key of spec/keyring.production.json, and its staging
+  # key, one of spec/keys.nonproduction.json, as truestamp-verification lists them.
+  @production_key "1hHbF5H5u8LiSp-nVMRb8duR2eGkOo5Q1JYfcmAtF28"
+  @staging_key "sYfRKf1R_ILtfRv1KjBgk6F6kgIrXDfVbz3Pl-kgE2U"
+
   defp seed_key(byte) do
     {public, _secret} = :crypto.generate_key(:eddsa, :ed25519, :binary.copy(<<byte>>, 32))
     public
@@ -300,6 +305,25 @@ defmodule Truestamp.Verify.KeyringLoadTest do
 
       assert Base.encode16(Keyring.vector_key(), case: :lower) ==
                StrictJSON.read_data!(Path.join(@root, "spec/constants.json"))["VECTOR_KEY"]
+    end
+
+    test "loaded under prod, is exactly the production key 77e51f02, active, at sequence 0" do
+      {:ok, octets} = Base64URL.decode(:b64u32, @production_key)
+      assert {:ok, %Keyring{keys: keys}} = Keyring.load(Keyring.compiled_pin(), "prod")
+      assert keys == [%{active: true, key_id: "77e51f02", public_key: octets, sequence: 0}]
+    end
+
+    test "refuses a keyring holding only the staging key 0df0ebbb under prod, not under staging" do
+      {:ok, octets} = Base64URL.decode(:b64u32, @staging_key)
+      assert KeyId.of(octets) == "0df0ebbb"
+      bytes = keyring([entry(octets)])
+      assert Keyring.load(bytes, "prod") == {:error, :nonproduction_key}
+
+      assert Keyring.describe(:nonproduction_key) ==
+               "it is a production keyring, since the run's environment is prod, and it holds " <>
+                 "a key of a non-production environment"
+
+      assert {:ok, %Keyring{keys: [%{key_id: "0df0ebbb"}]}} = Keyring.load(bytes, "staging")
     end
   end
 

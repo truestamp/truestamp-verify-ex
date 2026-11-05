@@ -41,9 +41,12 @@ is intact and signed by a key in your keyring, and nothing about Truestamp.
 Under an environment other than `:prod` there is no default keyring (section 6.4), so a run
 must supply one or be keyless; otherwise it is a `configuration_error`.
 
-The compiled pin, `spec/keyring.production.json`, holds no key yet, so a production proof
-fails KEY_BINDING under it. Until it holds one, check a production proof online, or with a
-keyring that holds its key.
+The compiled pin, `spec/keyring.production.json`, holds Truestamp's production key, key id
+`77e51f02`. Offline under `:prod`, a sound production proof that key signed binds to the
+pin: its attribution is `"truestamp"`, its `trust_root.kind` is `:compiled_pin`, and its
+label is `:internally_consistent` (section 10.5). A proof that carries any other key fails
+KEY_BINDING with `key_binding_failed`, whose message says to update the verifier or check
+the proof online, for a key Truestamp introduced after this library was built (section 8.3).
 
 Every keyring passes the load checks of step 0 before any proof is read. A keyring you give
 as bytes or a file that fails one makes the run a `configuration_error`; a keyring read

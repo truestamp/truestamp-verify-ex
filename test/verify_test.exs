@@ -11,10 +11,10 @@ defmodule Truestamp.VerifyTest do
   use ExUnit.Case, async: true
 
   alias Truestamp.Verify
-  alias Truestamp.Verify.{Config, Edge, Fault, Keyring, ReadError, Rejection, Report, Row}
+  alias Truestamp.Verify.{Config, Edge, Fault, JCS, Keyring, ReadError, Rejection, Report, Row}
   alias Truestamp.Verify.KeyringSources
   alias Truestamp.Verify.Readers.Replay
-  alias Truestamp.Verify.Test.{Cases, FakeReader, Signing, Verification}
+  alias Truestamp.Verify.Test.{Cases, FakeReader, Signing, StrictJSON, Verification}
 
   @item Verification.path("vectors/positive/item.proof.json")
   @keyring Verification.path("vectors/keyring.test.json")
@@ -185,6 +185,58 @@ defmodule Truestamp.VerifyTest do
                  @item,
                  Config.internal!(environment: :test, key_chain: [vector_key])
                )
+    end
+  end
+
+  describe "the compiled pin and the staging key under prod (sections 6.4 and 8.3)" do
+    @production_key "1hHbF5H5u8LiSp-nVMRb8duR2eGkOo5Q1JYfcmAtF28"
+    @staging_key "sYfRKf1R_ILtfRv1KjBgk6F6kgIrXDfVbz3Pl-kgE2U"
+
+    test "offline, the production key binds to the pin, and a proof carrying any other key fails KEY_BINDING" do
+      # No one holds the production key's seed, so the document carries that key beside a
+      # signature by another: KEY_BINDING passes, and SIGNATURE fails.
+      signed = Signing.production_without_key_event("item")
+      {:ok, document} = StrictJSON.decode(signed)
+      carrying = put_in(document, ["signature", "public_key"], @production_key)
+
+      {:ok, report} = Verify.verify(JCS.encode(carrying))
+      assert report.environment == :prod
+      assert report.trust_root.kind == :compiled_pin
+      assert report.trust_root.digest == Keyring.digest(Keyring.compiled_pin())
+      assert {:pass, nil} in codes(report, :key_binding)
+      assert report.code == :signature_invalid
+
+      {:ok, other} = Verify.verify(signed)
+      assert other.code == :key_binding_failed
+      assert {:fail, :key_binding_failed} in codes(other, :key_binding)
+    end
+
+    test "a supplied keyring holding only the staging key is a configuration_error" do
+      bytes =
+        JCS.encode(%{
+          "keys" => [
+            %{
+              "active" => true,
+              "key_id" => "0df0ebbb",
+              "public_key" => @staging_key,
+              "sequence" => 0
+            }
+          ],
+          "version" => "1.0"
+        })
+
+      assert {:error,
+              %Rejection{
+                code: :configuration_error,
+                reason: :keyring_refused,
+                assigns: %{failure: :nonproduction_key},
+                message: message
+              }} =
+               Verify.verify(Signing.production_without_key_event("item"),
+                 trust: {:keyring, bytes}
+               )
+
+      assert message =~ Keyring.describe(:nonproduction_key)
     end
   end
 

@@ -12,7 +12,7 @@ Mix.install([
   {:req, "~> 0.7"},
   {:truestamp_verification,
    github: "truestamp/truestamp-verification",
-   ref: "2e526c881be4e4f850094977ea80c05a5edd2551",
+   ref: "2aeabe4dde6c3ac2e5f898057ef35ccc34de4a6e",
    app: false,
    compile: false}
 ])
@@ -80,11 +80,11 @@ Other configurations:
   `trust: {:keyring_file, path}`, or keyless mode, `trust: :keyless`. A run whose
   environment is not `prod` needs one of the two (sections 6.4 and 8.3);
 * a production proof: `Truestamp.Verify.Config.external!()`, whose environment is `prod`
-  and whose keyring is the compiled pin, `spec/keyring.production.json`. That file holds
-  no key yet, so every production proof fails KEY_BINDING with `key_binding_failed`
-  under it. Until it holds one, walk a production proof with a keyring that holds its key,
-  `Truestamp.Verify.Config.external!(trust: {:keyring_file, path})`, or in keyless mode,
-  `Truestamp.Verify.Config.external!(trust: :keyless)`;
+  and whose keyring is the compiled pin, `spec/keyring.production.json`, which holds
+  Truestamp's production key, key id `77e51f02`. Offline, a sound production proof that
+  key signed binds to the pin: its attribution is `truestamp`, its `trust_root.kind` is
+  `compiled_pin`, and its label is `internally-consistent` (sections 8.3 and 10.5). A
+  proof that carries any other key fails KEY_BINDING with `key_binding_failed`;
 * a hash to compare with the proof's claims (step 13): add
   `expected_hash: "<lowercase hex>"`.
 
@@ -397,11 +397,12 @@ WINDOW gives `info window_not_established` (section 11.3). Either way the report
 window: neither the submitted-after edge nor the submitted-before edge. That is not a
 failure (section 11.3, "Absence never fails"); it is why an offline run ends
 `internally-consistent`, never `verified`, for a sound production proof signed by a key in
-the compiled pin (sections 8.3, 10.4 and 10.5). The pin holds no key yet, so for now the
-best label an offline run gives a sound production proof is `supplied-keyring`, under a
-keyring file that holds its key. A run that makes the reads can draw both edges, but a
-block proof, a beacon whose `observations` is empty and an item with no entropy witness
-have no submitted-after edge (section 11.2).
+the compiled pin (sections 8.3, 10.4 and 10.5). The pin holds Truestamp's production key,
+`77e51f02`, so offline a sound production proof that key signed has the attribution
+`truestamp`, under `trust_root.kind` `compiled_pin`, and the label `internally-consistent`;
+a proof that carries any other key fails KEY_BINDING with `key_binding_failed`. A run
+that makes the reads can draw both edges, but a block proof, a beacon whose `observations` is
+empty and an item with no entropy witness have no submitted-after edge (section 11.2).
 
 When WINDOW is not skipped, its row lists, for each edge that does not exist, the rows that
 could have given it a candidate, or that none could.

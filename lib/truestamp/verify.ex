@@ -16,8 +16,9 @@ defmodule Truestamp.Verify do
   ## Verifying
 
       # Offline, in production, against the keys built into this library: the label is
-      # :internally_consistent for a sound proof signed by one of them. The compiled pin
-      # holds no key yet, so today a production proof fails KEY_BINDING offline.
+      # :internally_consistent for a sound proof signed by one of them, attributed to
+      # "truestamp". The compiled pin holds Truestamp's production key, 77e51f02; a proof
+      # that carries any other key fails KEY_BINDING with :key_binding_failed.
       {:ok, report} = Truestamp.Verify.verify(proof_bytes)
       report.label
 
