@@ -26,7 +26,8 @@ defmodule Truestamp.Verify.Messages.English do
           construction_mismatch_reference policy_pass network_mismatch value_recomputed
           value_not_recomputed bitcoin_well_formed bitcoin_not_well_formed bitcoin_no_epoch_record
           bitcoin_order_holds bitcoin_order_violated stellar_order_holds stellar_order_violated
-          handover_signature_pass handover_signature_fail key_event_key_bytes_pass
+          handover_signature_pass handover_signature_fail drand_signature_pass
+          drand_signature_fail key_event_key_bytes_pass
           key_event_key_bytes_fail head_order_holds head_order_violated link_key_event_pass
           link_key_event_fail link_key_event_not_attributable prior_failure_external offline
           read_outcome key_event_commitment_input key_event_commitment_pass
@@ -245,6 +246,16 @@ defmodule Truestamp.Verify.Messages.English do
   def message(:handover_signature_fail, %{part: part}) do
     "The handover signature at #{part} does not verify under the key event's " <>
       "previous_public_key over the handover it signs."
+  end
+
+  def message(:drand_signature_pass, %{network: network}) do
+    "The drand round's signature verifies under the pinned public key of drand #{network}, " <>
+      "so its round time is a candidate for the submitted-after edge."
+  end
+
+  def message(:drand_signature_fail, %{part: part, network: network, step: step}) do
+    "The drand signature at #{part} fails step #{step} of DrandVerify under the pinned " <>
+      "public key of drand #{network}."
   end
 
   def message(:key_event_key_bytes_pass, _assigns),

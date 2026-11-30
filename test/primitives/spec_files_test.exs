@@ -10,6 +10,7 @@ defmodule Truestamp.Verify.Spec.DatasTest do
 
   import Bitwise
 
+  alias Truestamp.Verify.Chains
   alias Truestamp.Verify.Test.{Samples, SchemaSubset, StrictJSON}
 
   @root Truestamp.Verify.Test.Verification.root()
@@ -252,12 +253,14 @@ defmodule Truestamp.Verify.Spec.DatasTest do
         )
 
       assert Map.keys(rows) ==
-               Enum.sort(~w(item entropy_nist entropy_stellar entropy_bitcoin block beacon))
+               Enum.sort(
+                 ~w(item entropy_nist entropy_stellar entropy_bitcoin entropy_drand block beacon)
+               )
 
-      # The constructions text in full is 8,597 octets longer than its reference, and the
+      # The constructions text in full is 9,633 octets longer than its reference, and the
       # reference 140 longer than none, whatever the proof.
       for {proof, [full, reference, none, _worst]} <- rows do
-        assert full - reference == 8_597, proof
+        assert full - reference == 9_633, proof
         assert reference - none == 140, proof
       end
 
@@ -279,8 +282,8 @@ defmodule Truestamp.Verify.Spec.DatasTest do
 
       # Each bound is the worst item of its mode less its claims.
       assert octets(full) == worst - claims
-      assert octets(reference) == worst - 8_597 - claims
-      assert octets(none) == worst - 8_597 - 140 - claims
+      assert octets(reference) == worst - 9_633 - claims
+      assert octets(none) == worst - 9_633 - 140 - claims
 
       assert octets(staging) == byte_size(marker)
       assert marker == ~s("environment":"staging",)
@@ -728,11 +731,14 @@ defmodule Truestamp.Verify.Spec.DatasTest do
     test "the network names and environments are those of section 2.4" do
       rows = table_after("| Class | Pattern or rule | Used for |")
       [[_, network, _]] = Enum.filter(rows, &(hd(&1) == "NETWORK"))
-      [stellar, bitcoin] = network |> String.split(" (never") |> hd() |> String.split("; ")
+
+      [stellar, bitcoin, drand] =
+        network |> String.split(" (never") |> hd() |> String.split("; ")
 
       assert read("networks.json") == %{
                "stellar" => backticked(stellar),
-               "bitcoin" => backticked(bitcoin)
+               "bitcoin" => backticked(bitcoin),
+               "drand" => backticked(drand)
              }
 
       assert read("encodings.json")["NETWORK"]["values_by_chain"] == read("networks.json")
@@ -741,6 +747,8 @@ defmodule Truestamp.Verify.Spec.DatasTest do
       assert read("encodings.json")["ENV"]["values"] == backticked(env)
     end
 
+    # The commitment pins name the commitment chains, and the entropy pins the networked
+    # entropy sources, which are the commitment chains and drand (section 9).
     test "network-pins.json is section 9's table of default pins, a network of each chain" do
       table =
         Map.new(table_after("| E_v | Commitment pins | Entropy pins |"), fn [e_v, c, e] ->
@@ -752,13 +760,17 @@ defmodule Truestamp.Verify.Spec.DatasTest do
       assert Enum.sort(Map.keys(table)) == Enum.sort(environments)
       networks = read("networks.json")
 
-      for {_e_v, row} <- table, {_kind, chains} <- row do
-        assert Enum.sort(Map.keys(chains)) == Enum.sort(Map.keys(networks))
+      named = %{"commitment" => Chains.chain_names(), "entropy" => ~w(bitcoin drand stellar)}
+      assert Enum.sort(Map.keys(networks)) == ~w(bitcoin drand stellar)
+
+      for {_e_v, row} <- table, {kind, chains} <- row do
+        assert Enum.sort(Map.keys(chains)) == Map.fetch!(named, kind)
         assert Enum.all?(chains, fn {chain, net} -> net in Map.fetch!(networks, chain) end)
       end
 
-      assert table["prod"]["commitment"] == Map.new(networks, fn {c, [n | _]} -> {c, n} end)
-      assert table["prod"]["entropy"] == table["prod"]["commitment"]
+      production = Map.new(networks, fn {c, [n | _]} -> {c, n} end)
+      assert table["prod"]["commitment"] == Map.take(production, Chains.chain_names())
+      assert table["prod"]["entropy"] == production
     end
   end
 
@@ -1291,8 +1303,8 @@ defmodule Truestamp.Verify.Spec.DatasTest do
 
   defp entropy_class(segments, leaf) do
     cond do
-      leaf in ~w(network chainIndex pulseIndex sequence) -> "CHAIN POINTER"
-      leaf in ~w(source outputValue timeStamp closed_at height time) -> "PREIMAGE"
+      leaf in ~w(network chainIndex pulseIndex sequence round) -> "CHAIN POINTER"
+      leaf in ~w(source outputValue timeStamp closed_at height time signature) -> "PREIMAGE"
       leaf == "version" -> "RECORDED"
       leaf == "hash" and "entropy_stellar" in segments -> "PREIMAGE"
       leaf == "hash" and "entropy_bitcoin" in segments -> "CHAIN POINTER"

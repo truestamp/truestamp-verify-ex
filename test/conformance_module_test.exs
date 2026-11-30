@@ -29,7 +29,7 @@ defmodule Truestamp.Verify.ConformanceModuleTest do
 
   @networks %{
     "commitment" => %{"bitcoin" => "regtest", "stellar" => "testnet"},
-    "entropy" => %{"bitcoin" => "regtest", "stellar" => "testnet"}
+    "entropy" => %{"bitcoin" => "regtest", "drand" => "testnet", "stellar" => "testnet"}
   }
 
   describe "cases/1" do
@@ -208,22 +208,45 @@ defmodule Truestamp.Verify.ConformanceModuleTest do
   end
 
   describe "the run's code of a report case (sections 13.1 and 13.2)" do
-    test "output_options/1 asks for the code exactly where the expected output gives one" do
+    test "output_options/2 asks for the code exactly where the expected output gives one" do
       two_steps = Cases.get!("two_steps-policy-derive")
-      assert Conformance.output_options(two_steps)[:code?] == true
-      assert Conformance.output_options(Cases.get!("sound-item"))[:code?] == false
-      assert Conformance.output_options(Cases.get!("reads-bitcoin-tip_final"))[:online?] == true
+      assert Conformance.output_options(two_steps, @vectors)[:code?] == true
+      assert Conformance.output_options(Cases.get!("sound-item"), @vectors)[:code?] == false
+    end
+
+    # Section 13.1: the edges of an online case, and of an offline case whose proof carries a
+    # drand entropy object, wherever it carries one and wherever the run stops.
+    test "output_options/2 asks for the edges of an online case, or of a proof with drand" do
+      edges? = &Conformance.output_options(Cases.get!(&1), @vectors)[:edges?]
+
+      assert edges?.("reads-bitcoin-tip_final")
+      assert edges?.("sound-item")
+      assert edges?.("sound-beacon")
+      assert edges?.("sound-entropy_drand")
+      assert edges?.("shape-drand-round_zero")
+      refute edges?.("sound-entropy_nist")
+      refute edges?.("sound-block")
+      refute edges?.("parse-duplicate-proof")
+    end
+
+    test "drand?/1 finds a drand object at each position, and none in a file it cannot read" do
+      refute Conformance.drand?(Path.join(@vectors, "positive/missing.proof.json"))
+      assert Conformance.drand?(Path.join(@vectors, "positive/entropy_drand.proof.json"))
+      assert Conformance.drand?(Path.join(@vectors, "positive/item.proof.json"))
+      assert Conformance.drand?(Path.join(@vectors, "positive/beacon.proof.json"))
+      refute Conformance.drand?(Path.join(@vectors, "positive/beacon-empty.proof.json"))
+      refute Conformance.drand?(Path.join(@vectors, "positive/block.proof.json"))
     end
 
     test "output/2 gives a failed report's code only under code?, and compare/3 compares it" do
       two_steps = Cases.get!("two_steps-policy-derive")
       result = Conformance.run(two_steps, @vectors)
 
-      with_code = Conformance.output(result, Conformance.output_options(two_steps))
+      with_code = Conformance.output(result, Conformance.output_options(two_steps, @vectors))
       assert with_code["code"] == "network_mismatch"
       assert Conformance.compare(two_steps, with_code, @vectors) == :ok
 
-      without = Conformance.output(result, trace?: false, online?: false)
+      without = Conformance.output(result, trace?: false, edges?: false)
       refute Map.has_key?(without, "code")
       assert {:error, "expected " <> _} = Conformance.compare(two_steps, without, @vectors)
 
@@ -247,7 +270,10 @@ defmodule Truestamp.Verify.ConformanceModuleTest do
       for argv <- [[@cases, "--offline-only"], ["--offline-only", @cases]] do
         assert {0, ^expected, summary} = Conformance.main(argv)
         left_out = length(Cases.all()) - length(offline)
-        assert summary =~ "Ran #{length(offline)} cases of #{@cases}; left out #{left_out} online"
+
+        assert summary =~
+                 "Ran #{length(offline)} cases of #{@cases} by the drand signature method; " <>
+                   "left out #{left_out} online"
       end
     end
 

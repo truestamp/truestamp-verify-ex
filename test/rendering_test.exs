@@ -21,7 +21,7 @@ defmodule Truestamp.Verify.RenderingTest do
   @replay Verification.path("vectors/corpus/replay/window-established.json")
   @pins %{
     commitment: %{"bitcoin" => "regtest", "stellar" => "testnet"},
-    entropy: %{"bitcoin" => "regtest", "stellar" => "testnet"}
+    entropy: %{"bitcoin" => "regtest", "drand" => "testnet", "stellar" => "testnet"}
   }
 
   # A second message module, whose text for every id spells the id and the assigns, so text

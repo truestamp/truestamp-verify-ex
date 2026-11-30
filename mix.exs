@@ -10,7 +10,7 @@ defmodule Truestamp.Verify.MixProject do
   # The commit of truestamp-verification (SPEC.md, spec/ and vectors/) this library conforms
   # to. `priv/spec/` mirrors that commit's spec/ (scripts/sync_spec.exs), and the tests read
   # its vectors/ through the test-only dependency below.
-  @verification_ref "2aeabe4dde6c3ac2e5f898057ef35ccc34de4a6e"
+  @verification_ref "4ae4d5279421f6c0f2c5ff7f17312660d3e5b146"
 
   def project do
     [
@@ -81,6 +81,15 @@ defmodule Truestamp.Verify.MixProject do
        github: "truestamp/truestamp-merkle-ex",
        ref: "0c08983854eb7bd24c7aaebb4664da4e5a28f2c0",
        depth: 1},
+      # DrandVerify of SPEC.md section 6.5: the BLS12-381 pairing check over blst, a Rust
+      # NIF. Only its verification is used, never its HTTP client, so it needs no Req.
+      # Pinned to a full commit id until the library is published to Hex; as a GitHub
+      # dependency it has no checksum file, so its NIF builds from source, which needs
+      # Rust 1.85 or later and a C compiler wherever this library compiles.
+      {:drand,
+       github: "truestamp/drand-ex", ref: "df59b99d1eb347b584c1cb053d3f8a819c233f66", depth: 1},
+      # Builds drand's NIF from source; drand-ex lists it as optional.
+      {:rustler, "~> 0.37.1 or ~> 0.38.0", runtime: false},
       # The HTTP sources (Truestamp.Verify.Sources.*) compile only when the caller depends
       # on Req too. The engine never needs it.
       {:req, "~> 0.7", optional: true},
@@ -176,6 +185,7 @@ defmodule Truestamp.Verify.MixProject do
           Truestamp.Verify.Chains.Member,
           Truestamp.Verify.Chains.Bitcoin,
           Truestamp.Verify.Chains.Stellar,
+          Truestamp.Verify.Chains.Drand,
           Truestamp.Verify.Chains.Nist,
           Truestamp.Verify.CommitmentChain,
           Truestamp.Verify.EntropySource
@@ -190,6 +200,7 @@ defmodule Truestamp.Verify.MixProject do
           Truestamp.Verify.CanonicalForm,
           Truestamp.Verify.Base64URL,
           Truestamp.Verify.Ed25519,
+          Truestamp.Verify.DrandVerify,
           Truestamp.Verify.KeyId,
           Truestamp.Verify.Hash,
           Truestamp.Verify.Instant,

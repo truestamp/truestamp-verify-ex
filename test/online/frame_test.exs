@@ -21,7 +21,7 @@ defmodule Truestamp.Verify.Online.FrameTest do
   @replay Verification.path("vectors/corpus/replay/window-established.json")
   @pins %{
     commitment: %{"bitcoin" => "regtest", "stellar" => "testnet"},
-    entropy: %{"bitcoin" => "regtest", "stellar" => "testnet"}
+    entropy: %{"bitcoin" => "regtest", "drand" => "testnet", "stellar" => "testnet"}
   }
 
   # Two sources for each pinned network, so four identity reads.

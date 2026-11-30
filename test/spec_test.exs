@@ -61,10 +61,15 @@ defmodule Truestamp.Verify.SpecTest do
 
       assert Spec.networks() == %{
                "bitcoin" => ["mainnet", "testnet", "regtest"],
+               "drand" => ["mainnet", "testnet"],
                "stellar" => ["public", "testnet"]
              }
 
-      assert Spec.default_pins("dev").entropy == %{"bitcoin" => "mainnet", "stellar" => "testnet"}
+      assert Spec.default_pins("dev").entropy == %{
+               "bitcoin" => "mainnet",
+               "drand" => "mainnet",
+               "stellar" => "testnet"
+             }
     end
 
     test "the tables read from spec/ at compile time read the same at run time" do
@@ -72,14 +77,14 @@ defmodule Truestamp.Verify.SpecTest do
       assert Data.path("schema.json") == Path.join([@priv, "spec", "schema.json"])
 
       assert Constructions.accepted() == [
-               "c0d70826d7501d5089184d1947bad3dcc33c3172269d425f16fc0025ed07df49"
+               "cc0cc252b89ae7bceb9c8a69b42544b828e4f0171ffe2868641d1e0e09bef377"
              ]
 
       refute Constructions.__mix_recompile__?()
       assert map_size(Prefixes.table()) == length(Prefixes.names())
       assert ReasonCodes.codes() == Enum.map(ReasonCodes.table(), & &1.code)
       assert ReasonCodes.step(:chain_mismatch) == "CHAIN"
-      assert Chains.source_names() == ["bitcoin", "nist", "stellar"]
+      assert Chains.source_names() == ["bitcoin", "drand", "nist", "stellar"]
       assert ExpectedHash.hex_characters()["sha256"] == 64
     end
 

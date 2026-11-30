@@ -119,7 +119,8 @@ defmodule Truestamp.Verify.Online.RowValuesTest do
           {:ok, %Report{rows: rows} = report} <- [Conformance.run(kase, Cases.vectors())],
           map = Report.to_map(report),
           side <- ["submitted_after", "submitted_before"],
-          %{"part" => part} = edge <- [map[side]] do
+          %{"part" => part} = edge <- [map[side]],
+          edge["basis"] != "drand_round_signed" do
         %{values: %{"outcomes" => outcomes}} =
           Enum.find(rows, &(&1.step in [:chain, :sources] and &1.part == part))
 
@@ -134,6 +135,23 @@ defmodule Truestamp.Verify.Online.RowValuesTest do
 
     # Edges resting on one source, and on several, are among them.
     assert 1 in counts and Enum.any?(counts, &(&1 > 1))
+  end
+
+  # SPEC.md 11.5: an edge of the basis drand_round_signed rests on no read, so its sources
+  # are empty, its cached false and its fetched_at and source null, and its part is the
+  # signature of the drand object whose DERIVE row gave it.
+  test "an edge drawn from a drand signature rests on no source" do
+    edges =
+      for kase <- Cases.online(),
+          {:ok, %Report{rows: rows} = report} <- [Conformance.run(kase, Cases.vectors())],
+          %{"basis" => "drand_round_signed"} = edge <- [Report.to_map(report)["submitted_after"]] do
+        assert %{"cached" => false, "fetched_at" => nil, "source" => nil, "sources" => []} = edge
+        assert %{step: :derive, status: :pass} = Enum.find(rows, &(&1.part == edge["part"]))
+        assert String.ends_with?(edge["part"], "/payload/signature")
+        kase["id"]
+      end
+
+    assert "window-drand_latest" in edges
   end
 
   # Killed mutant: an outcome resting on its source's unreachable identity read stamped with
@@ -156,7 +174,7 @@ defmodule Truestamp.Verify.Online.RowValuesTest do
     @replay Verification.path("vectors/corpus/replay/window-established.json")
     @pins %{
       commitment: %{"bitcoin" => "regtest", "stellar" => "testnet"},
-      entropy: %{"bitcoin" => "regtest", "stellar" => "testnet"}
+      entropy: %{"bitcoin" => "regtest", "drand" => "testnet", "stellar" => "testnet"}
     }
 
     # When a cache first read the Stellar transaction.

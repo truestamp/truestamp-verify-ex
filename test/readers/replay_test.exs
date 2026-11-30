@@ -222,7 +222,7 @@ defmodule Truestamp.Verify.Readers.ReplayTest do
       assert length(runs) > length(@sources_cases)
 
       for {kase, renamed_case} <- runs do
-        options = Conformance.output_options(kase)
+        options = Conformance.output_options(kase, @vectors)
         expected = kase |> Conformance.run(@vectors) |> Conformance.output(options)
         output = renamed_case |> Conformance.run(vectors) |> Conformance.output(options)
 

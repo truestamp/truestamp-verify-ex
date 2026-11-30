@@ -66,7 +66,7 @@ defmodule Truestamp.Verify.WalkthroughTest do
 
   # The sound proofs whose trace lacks the part their type's vector changes, so that the edit
   # cell falls back to the first 64-hex trace value.
-  @edit_fallback ~w(beacon-empty entropy_bitcoin entropy_stellar)
+  @edit_fallback ~w(beacon-empty entropy_bitcoin entropy_drand entropy_stellar)
 
   @gate ~w(CONFIGURATION READ PARSE ENVELOPE ENVIRONMENT KEY_BINDING SIGNATURE)
   @after_signature ~w(SHAPE POLICY DERIVE CHAIN SOURCES WINDOW EXPECTED_HASH)
@@ -88,8 +88,8 @@ defmodule Truestamp.Verify.WalkthroughTest do
   # scan for calls that verify skips them.
   @entry_points ~r/\bTruestamp\.Verify\.(verify|verify_file|verified\?)\(/
 
-  test "holds the eleven sound proofs it is run over" do
-    assert length(@names) == 11
+  test "holds the twelve sound proofs it is run over" do
+    assert length(@names) == 12
     assert "item" in @names
   end
 
@@ -227,7 +227,7 @@ defmodule Truestamp.Verify.WalkthroughTest do
   end
 
   test "an edit of a value that ends in 0 makes it end in 1" do
-    vector = "declared-witness_hashes-entropy_stellar"
+    vector = "drand-flipped_bit-subject"
     proof_file = Path.join(@vectors, "negative/#{vector}.proof.json")
     {binding, outputs} = evaluate([proof_file: proof_file], edited_part: "/block/block_hash")
     declared = get_in(StrictJSON.read_data!(proof_file), ~w(proof block block_hash))
@@ -632,7 +632,8 @@ defmodule Truestamp.Verify.WalkthroughTest do
     # CHAIN, SOURCES and WINDOW, then each edge with the rows that could have given it.
     [chain_rows, edges] = String.split(output(outputs, "window_row ="), "\n\n")
     assert printed_rows(chain_rows) == rows_of(rows, ~w(CHAIN SOURCES WINDOW))
-    assert edges == edge_lines(report) <> "window: not_established\n"
+    drand = binding[:config].networks.entropy["drand"]
+    assert edges == edge_lines(report, drand) <> "window: not_established\n"
 
     # EXPECTED_HASH, then the verdict with SPEC.md 10.5's meaning of its label.
     [expected_rows, verdict] = String.split(output(outputs, "meaning = %{"), "\n\n")
@@ -772,7 +773,10 @@ defmodule Truestamp.Verify.WalkthroughTest do
   end
 
   # Each edge's line, then the rows that could have given it, or that none could.
-  defp edge_lines(report) do
+  # Each edge of the report, offline: one drawn from a drand signature, which rests on no
+  # read and names the chain of the run's drand pin, or null with the rows that could have
+  # given it.
+  defp edge_lines(report, drand) do
     window = Enum.find(report["rows"], &(&1["step"] == "WINDOW"))
 
     Enum.map_join(~w(submitted_after submitted_before), fn edge ->
@@ -788,7 +792,16 @@ defmodule Truestamp.Verify.WalkthroughTest do
             Enum.map_join(reasons, &"  #{&1["code"]} at #{&1["part"]}\n")
         end
 
-      "#{edge}: null\n" <> reasons
+      case report[edge] do
+        nil ->
+          "#{edge}: null\n" <> reasons
+
+        %{"basis" => "drand_round_signed", "sources" => []} = drawn ->
+          "#{edge}: #{drawn["instant"]} (drand_round_signed)\n" <>
+            "  part        #{drawn["part"]}\n" <>
+            "  signed by   drand #{drand}, verified in this run against its pinned key\n" <>
+            reasons
+      end
     end)
   end
 

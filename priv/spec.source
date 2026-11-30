@@ -1,20 +1,21 @@
 {
-  "commit": "2aeabe4dde6c3ac2e5f898057ef35ccc34de4a6e",
+  "commit": "4ae4d5279421f6c0f2c5ff7f17312660d3e5b146",
   "files": {
     "spec/constants.json": "16501d3d455ab90d476957b1923d112814c6280279f58311d5e389a4d105ee9a",
-    "spec/constructions/c0d70826d7501d5089184d1947bad3dcc33c3172269d425f16fc0025ed07df49.json": "c0d70826d7501d5089184d1947bad3dcc33c3172269d425f16fc0025ed07df49",
-    "spec/encodings.json": "f97ddf7c9e146b6ea4dee685dcf28e8087e925998de168c8159ef06c4f6fe2c4",
+    "spec/constructions/cc0cc252b89ae7bceb9c8a69b42544b828e4f0171ffe2868641d1e0e09bef377.json": "cc0cc252b89ae7bceb9c8a69b42544b828e4f0171ffe2868641d1e0e09bef377",
+    "spec/drand-chains.json": "e5d0dc88be616cefe7dd8e5b2545df423eabec8daf2957bcbbfce7282c9628bc",
+    "spec/encodings.json": "597cd547d8a90a973bbac8fe6a39f94a3daf313c5f99859ea12a4293654ae397",
     "spec/exit-codes.json": "1ddfb2bf03ce7d4978b9c585f73682a2a4edd9d0d38a35eff2827cdedc0b1f97",
     "spec/keyring.production.json": "4e57588da2d0b7c34202d866664057aac36b5ee581dceb1eec9a0a35df8f9a6f",
     "spec/keys.nonproduction.json": "cb3d217a417e30e88bb3f83408db324cb828c022899f1a53b83d3f4a0eea3813",
-    "spec/network-pins.json": "89cc9ec6777a66d13f6f7cb68277ee29ea8fa0b4590a85e659c31d133d06ea31",
-    "spec/networks.json": "b622c188f7d3f02ab0e6ea7a426cdb829b4556ef0048856146f4d2eb83d081ee",
+    "spec/network-pins.json": "c9eb516099c9ebde1f1951fee9cc57fb42e076cb572dd85d871dea9e102658ab",
+    "spec/networks.json": "8f41e81422c950794e5c5692da5833b5fcffb7e4a76ee8affb3effc8001b13e0",
     "spec/prefixes.json": "c519590a1009061a0301f1d71723dbedae6f2fac477284f73df6083c4fd9be5b",
-    "spec/reason-codes.json": "d739dfe1a4fc43deea4e6fc6f4ae4a5cf73a885384aafceaba5caa0a7a62a26e",
-    "spec/schema.json": "94ddfbf20a04d8a2ca5d23a32bf72112d016407e0ce9fcd8252acebb51902a55",
+    "spec/reason-codes.json": "d1823dc932447d7a7dafbe0045479ebc76059b9f4ea8f76304aa56470b376214",
+    "spec/schema.json": "b5b6c293c7226fdfa014cc88ae51395148aec7dffea65482bd97e9f5fb9d38d1",
     "spec/small-order-keys.json": "ffce98a8251ba283a9a5fb1f9e50fd4ae416a740db6a596652068e814c4a8dcc",
-    "spec/value-classes.json": "a69285a5c1b514330275eb777234b2b3f49feea890c409c35e5cdafcb7fe715a"
+    "spec/value-classes.json": "fe7b7a098073d309c247c6898de5a7ccf88dbd33be3679ba796d6a32d8cab4e3"
   },
-  "manifest_sha256": "8995e73d61f9d9f66961e01bab0fbbad7cb969bc8de99683a907582449377490",
+  "manifest_sha256": "d9b037c2deaf5c930b930f13c6ec7c455e1072f0e1c7f346be995b2014b1bb1f",
   "repository": "https://github.com/truestamp/truestamp-verification"
 }

@@ -35,6 +35,9 @@ defmodule Truestamp.Verify.Chains.Nist do
   def entropy_times, do: [{["payload", "pulse", "timeStamp"], :nisttime}]
 
   @impl true
+  def confirmed_at, do: :sources
+
+  @impl true
   def entropy(context, object) do
     members =
       for {name, class} <- [

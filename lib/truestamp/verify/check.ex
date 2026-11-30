@@ -16,20 +16,29 @@ defmodule Truestamp.Verify.Check do
   | `recomputed` | what the check compares `declared` with, as its table defines it (section 10.6), or nil where the check computes none, or where a walk gives no root |
   | `outcome` | `:pass`, `{:fail, code}` or `{:info, code}` |
   | `traced` | whether the check gives a trace row: its part is a CHECKED value (section 3.7), and it is not a row of LINK_HEAD, LINK_KEY_EVENT or LINK_CHAIN_ORDER (section 10.6) |
-  | `values` | what else the row's `values` hold: a refusal's name, or the rule a structure breaks |
+  | `values` | what else the row's `values` hold: a refusal's name, the rule a structure breaks, or what a drand signature's check gives |
+  | `candidate` | nil for a check that gives no candidate for an edge; for one that can, `{side, edge}`, the edge it gives for `side` (`:after`) when it passes, else nil |
   | `message` | the row's message, as `{id, assigns}` for `Truestamp.Verify.Messages` |
 
-  **A row's values** (section 10.5). A pass row holds `construction`. A failing row holds
+  **A row's values** (section 10.5). A pass row holds `construction`, and whatever else
+  `values` holds: for a drand signature's check, the chain's hash and the candidate it
+  gives (section 10.2, step 9 (f)). A failing row holds
   `construction`, `declared`, the carried value the check found wrong, and `recomputed`,
   what it was compared with as section 10.6 defines it, even when the proof carries that
   value, where the check compares values. A check that compares no values holds instead the
   rule the structure breaks (a well-formedness check), or `declared` and the step of section
   6.2 that refused the key (the checks of a key's bytes); a handover signature that does not
-  verify also names that step. An `info` row holds `construction`.
+  verify also names that step, and a drand signature that DrandVerify refuses names its
+  step of section 6.5. An `info` row holds `construction`.
+
+  **A candidate.** A check of DERIVE can give a candidate for the submitted-after edge
+  (section 11.2): a drand signature's, which rests on no read. `candidate` marks such a
+  check, whether it passes or not, so WINDOW can name its row as a reason for an absent
+  edge.
   """
 
+  alias Truestamp.Verify.{Edge, Messages, ReasonCodes, Row, TraceRow}
   alias Truestamp.Verify.JSON.Pointer
-  alias Truestamp.Verify.{Messages, ReasonCodes, Row, TraceRow}
 
   @typedoc "A check's outcome."
   @type outcome :: :pass | {:fail, ReasonCodes.code()} | {:info, ReasonCodes.code()}
@@ -43,6 +52,7 @@ defmodule Truestamp.Verify.Check do
           outcome: outcome(),
           traced: boolean(),
           values: map(),
+          candidate: {:after, Edge.t() | nil} | nil,
           message: {Messages.id(), map()}
         }
 
@@ -56,7 +66,8 @@ defmodule Truestamp.Verify.Check do
     :traced,
     :message,
     recomputed: nil,
-    values: %{}
+    values: %{},
+    candidate: nil
   ]
 
   @doc """
@@ -105,7 +116,7 @@ defmodule Truestamp.Verify.Check do
     part = Pointer.encode(check.part)
 
     case outcome do
-      :pass -> Row.pass(:derive, part, message, name(check))
+      :pass -> Row.pass(:derive, part, message, Map.merge(name(check), check.values))
       {:info, code} -> Row.new(:derive, code, part, message, name(check))
       {:fail, code} -> Row.new(:derive, code, part, message, failure_values(check))
     end

@@ -10,6 +10,11 @@ defmodule Truestamp.Verify.Conformance do
   answers its reads from its replay file (`Truestamp.Verify.Readers.Replay`), which stands as
   the operator-pinned source for each network whose identity read it holds.
 
+  **The drand method.** This library checks drand entropy objects by the signature method
+  of section 6.5 (`drand_method/0`), so each case's output is compared with its `expected`,
+  never its `expected_read`, the read method's output. It reads no drand relay: an online
+  case's drand reads in its replay file are for a verifier of the read method.
+
   **A case's configuration** (section 13.2), as an external verifier takes it (section 13.1):
 
   | `config` | Run |
@@ -28,9 +33,10 @@ defmodule Truestamp.Verify.Conformance do
   the code has one; otherwise the report's `label`, its `code` when the case's expected
   output gives one, and every row as `[code, part, status, step]`, in order; for a case
   whose expected output names a trace, the trace rows, each without `inputs`; and for an
-  online case, each edge's instant and basis, or its absence, instants compared as
-  instants. Messages and `values` are never compared. A bare rejection's expected output is
-  the one with no `label` (section 13.2).
+  online case, or one whose proof carries a drand entropy object, each
+  edge's instant and basis, or its absence, instants compared as instants. Messages and
+  `values` are never compared. A bare rejection's expected output is the one with no
+  `label` (section 13.2).
   """
 
   alias Truestamp.Verify
@@ -70,6 +76,13 @@ defmodule Truestamp.Verify.Conformance do
     end
   end
 
+  @doc """
+  The drand method this library uses (section 6.5), which a claim of conformance names
+  (section 13.1): `"signature"`.
+  """
+  @spec drand_method() :: String.t()
+  def drand_method, do: "signature"
+
   @doc "Whether `kase` is online: its configuration names a replay file."
   @spec online?(kase()) :: boolean()
   def online?(%{"config" => config}), do: Map.has_key?(config, "online")
@@ -85,7 +98,8 @@ defmodule Truestamp.Verify.Conformance do
         vectors
       )
       when is_binary(id) and is_binary(proof) and is_map(config) and is_map(expected) and
-             map_size(kase) == 4 do
+             (map_size(kase) == 4 or
+                (map_size(kase) == 5 and is_map(:erlang.map_get("expected_read", kase)))) do
     with :ok <- members(id, config),
          {:ok, environment} <- environment(id, config["environment"]),
          {:ok, networks} <- networks(id, config["networks"]),
@@ -218,24 +232,53 @@ defmodule Truestamp.Verify.Conformance do
   end
 
   @doc """
-  The options of `output/2` that `kase` asks for: `trace?` when its expected output names a
-  trace, `online?` when it is online, and `code?` when its expected output gives a code,
-  which for a report is the run's code (section 13.2).
+  The options of `output/2` that `kase` asks for, with its proof read relative to `vectors`:
+  `trace?` when its expected output names a trace, `edges?` when it is online or its proof
+  carries a drand entropy object (`drand?/1`), and `code?` when its expected output gives a
+  code, which for a report is the run's code (section 13.2).
   """
-  @spec output_options(kase()) :: keyword()
-  def output_options(%{"expected" => expected} = kase) do
+  @spec output_options(kase(), Path.t()) :: keyword()
+  def output_options(%{"expected" => expected, "proof" => proof} = kase, vectors) do
     [
       trace?: Map.has_key?(expected, "trace"),
-      online?: online?(kase),
+      edges?: online?(kase) or drand?(Path.join(vectors, proof)),
       code?: Map.has_key?(expected, "code")
     ]
   end
 
   @doc """
+  Whether the document at `path` carries a drand entropy object (section 13.1): an object
+  whose `source` is `drand` at `/proof/subject/entropy`, at a member of `/proof/witnesses`
+  or at the `entropy` of a member of `/proof/observations`, whatever else it holds. A file
+  that cannot be read or parsed carries none.
+  """
+  @spec drand?(Path.t()) :: boolean()
+  def drand?(path) do
+    with {:ok, bytes} <- File.read(path),
+         {:ok, %{"proof" => proof}} <- JSON.parse(bytes) do
+      objects =
+        [get(proof, ["subject", "entropy"])] ++
+          member_values(get(proof, ["witnesses"])) ++
+          Enum.map(member_values(get(proof, ["observations"])), &get(&1, ["entropy"]))
+
+      Enum.any?(objects, &match?(%{"source" => "drand"}, &1))
+    else
+      _other -> false
+    end
+  end
+
+  defp get(value, []), do: value
+  defp get(value, [name | rest]) when is_map(value), do: get(Map.get(value, name), rest)
+  defp get(_value, _pointer), do: nil
+
+  defp member_values(value) when is_map(value), do: Map.values(value)
+  defp member_values(_value), do: []
+
+  @doc """
   What section 13.1 compares of a result: a bare rejection's `code` and `sub_reason`, or a
   report's `label` and reduced `rows`, its `code` when `code?` and the report has one, its
-  `trace` rows without `inputs` when `trace?`, and its edges when `online?`; an `error` for
-  a result that is neither. `output_options/1` gives the options a case asks for.
+  `trace` rows without `inputs` when `trace?`, and its edges when `edges?`; an `error` for
+  a result that is neither. `output_options/2` gives the options a case asks for.
   """
   @spec output(Verify.result() | {:error, String.t()}, keyword()) :: map()
   def output(result, options \\ [])
@@ -253,7 +296,7 @@ defmodule Truestamp.Verify.Conformance do
         do: Map.put(reduced, "code", Atom.to_string(report.code)),
         else: reduced
 
-    if Keyword.get(options, :online?, false),
+    if Keyword.get(options, :edges?, false),
       do: reduced,
       else: Map.drop(reduced, ["submitted_after", "submitted_before"])
   end
@@ -345,7 +388,8 @@ defmodule Truestamp.Verify.Conformance do
   `{exit_code, stdout, stderr}`, writing to neither stream.
 
   Standard output carries `document/2` of every case of the file, or of its offline cases
-  alone under `--offline-only`, as an offline verifier runs them (section 13.1). The entry
+  alone under `--offline-only`, as an offline verifier runs them (section 13.1). Standard
+  error names the drand method the outputs follow (`drand_method/0`). The entry
   point compares nothing. The exit code is 0 when the document is written, whatever the
   cases give; 1, with nothing on standard output, for an invalid command line or a cases
   file that cannot be read, is not JSON, or holds a case whose form section 13.2 does not
@@ -358,7 +402,11 @@ defmodule Truestamp.Verify.Conformance do
          :ok <- forms(cases, Path.dirname(path)) do
       chosen = if offline_only?, do: Enum.reject(cases, &online?/1), else: cases
       left_out = length(cases) - length(chosen)
-      summary = "Ran #{length(chosen)} cases of #{path}; left out #{left_out} online cases.\n"
+
+      summary =
+        "Ran #{length(chosen)} cases of #{path} by the drand #{drand_method()} method; " <>
+          "left out #{left_out} online cases.\n"
+
       {0, document(chosen, Path.dirname(path)), summary}
     else
       {:error, message} -> {1, "", [message, "\n", @usage, "\n"]}
@@ -394,14 +442,14 @@ defmodule Truestamp.Verify.Conformance do
   @doc """
   The output of `mix truestamp.conformance CASES_JSON`: one JSON document, written with JCS
   and a final line feed, an array with one entry per case in the file's order, each
-  `{id, output}`, where `output` is what `output/2` gives under `output_options/1`. Every
+  `{id, output}`, where `output` is what `output/2` gives under `output_options/2`. Every
   path a case holds is read relative to the directory that holds the cases file.
   """
   @spec document([kase()], Path.t()) :: binary()
   def document(cases, vectors) do
     entries =
       for %{"id" => id} = kase <- cases do
-        %{"id" => id, "output" => kase |> run(vectors) |> output(output_options(kase))}
+        %{"id" => id, "output" => kase |> run(vectors) |> output(output_options(kase, vectors))}
       end
 
     JCS.encode(entries) <> "\n"

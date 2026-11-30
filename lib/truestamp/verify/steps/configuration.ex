@@ -25,6 +25,11 @@ defmodule Truestamp.Verify.Steps.Configuration do
   cached is a failed read too. A keyring file that cannot be read at all is an input that
   cannot be read (`Truestamp.Verify.ReadError`, exit code 1).
 
+  The drand pins of `spec/drand-chains.json` are loaded through the load checks of section
+  6.5 when the library compiles (`Truestamp.Verify.Spec.DrandChains`), so a pin that fails
+  one stops the build, and no run starts with it. This library checks drand rounds by the
+  signature method of section 6.5, so a run needs no drand source, online or not.
+
   In an online run, every Stellar and Bitcoin network the run pins must have a source, and
   each source's identity is confirmed, before the file is read; a source on the wrong
   network, a policy `{:at_least, n}` whose n is 0 or above the number of its network's

@@ -47,7 +47,7 @@ defmodule Truestamp.Verify.CLITest do
   @replay Path.join(@vectors, "corpus/replay/window-established.json")
   @test_pins %{
     commitment: %{"bitcoin" => "regtest", "stellar" => "testnet"},
-    entropy: %{"bitcoin" => "regtest", "stellar" => "testnet"}
+    entropy: %{"bitcoin" => "regtest", "drand" => "testnet", "stellar" => "testnet"}
   }
 
   @source_files ~w(lib/truestamp/verify/cli.ex lib/truestamp/verify/config.ex
@@ -511,9 +511,19 @@ defmodule Truestamp.Verify.CLITest do
       assert stderr =~ "Label: failed. A check failed"
 
       {5, _stdout, stderr} = main([@item, "--environment", "test", "--no-keyring"])
-      assert stderr =~ "Submitted after: not established in this run ("
+
+      # Offline, the item's drand witness gives the submitted-after edge (SPEC.md 11.2 and
+      # 11.5), and no read gives the submitted-before edge.
+      assert stderr =~
+               "Submitted after: 2026-09-26T01:45:09Z (drand_round_signed, signed by drand " <>
+                 "testnet, verified in this run against its pinned key)\n"
+
       assert stderr =~ "Submitted before: not established in this run ("
       refute stderr =~ "has no submitted-after edge"
+
+      path = Path.join(@vectors, "positive/entropy_nist.proof.json")
+      {5, _stdout, stderr} = main([path, "--environment", "test", "--no-keyring"])
+      assert stderr =~ "Submitted after: not established in this run ("
     end
 
     test "says a proof with nothing to give a submitted-after edge has none (11.2)" do
@@ -544,7 +554,12 @@ defmodule Truestamp.Verify.CLITest do
       }
 
       lines =
-        %{report | submitted_before: edge, rows: Enum.reject(report.rows, &(&1.step == :window))}
+        %{
+          report
+          | submitted_before: edge,
+            submitted_after: nil,
+            rows: Enum.reject(report.rows, &(&1.step == :window))
+        }
         |> CLI.human()
         |> IO.iodata_to_binary()
 

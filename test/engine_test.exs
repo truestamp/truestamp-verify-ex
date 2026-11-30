@@ -301,7 +301,7 @@ defmodule Truestamp.Verify.EngineTest do
 
   @pins %{
     commitment: %{"bitcoin" => "regtest", "stellar" => "testnet"},
-    entropy: %{"bitcoin" => "regtest", "stellar" => "testnet"}
+    entropy: %{"bitcoin" => "regtest", "drand" => "testnet", "stellar" => "testnet"}
   }
 
   defp sourced(source_map) do

@@ -23,7 +23,8 @@ defmodule Truestamp.Verify.Run do
   | `type`, `subject_id` | the proof's type and its subject's id, nil until SHAPE passes | SHAPE |
   | `trace` | the trace of section 10.6 | DERIVE |
   | `external_gate` | `:open`, `:offline` or `:prior_failure`, decided once when DERIVE ends | DERIVE |
-  | `candidates` | `{:before, edge}` or `{:after, edge}` for each passing row that gave one, in row order | CHAIN, SOURCES |
+  | `candidates` | `{:before, edge}` or `{:after, edge}` for each passing row that gave one, in row order | DERIVE, CHAIN, SOURCES |
+  | `derive_candidate_parts` | the parts of the DERIVE rows that could give a candidate, drand signatures' (section 10.2, step 9 (f)) | DERIVE |
   | `edges` | `%{submitted_after, submitted_before}` as WINDOW drew them | WINDOW |
   | `rows` | the rows so far, in step order | every step |
   | `ended` | whether a failure ended the run | a failure at steps 4 to 7, or a caught fault |
@@ -55,6 +56,7 @@ defmodule Truestamp.Verify.Run do
     trace: [],
     external_gate: nil,
     candidates: [],
+    derive_candidate_parts: [],
     edges: %{submitted_after: nil, submitted_before: nil},
     rows: [],
     ended: false,

@@ -109,6 +109,9 @@ defmodule Truestamp.Verify.Chains.Bitcoin do
   @impl Truestamp.Verify.EntropySource
   def entropy_times, do: []
 
+  @impl Truestamp.Verify.EntropySource
+  def confirmed_at, do: :sources
+
   @impl true
   def genesis?, do: true
 

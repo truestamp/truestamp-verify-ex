@@ -55,7 +55,9 @@ defmodule Truestamp.Verify.Test.TaskRun do
     File.mkdir_p!(root)
     ExUnit.Callbacks.on_exit(fn -> File.rm_rf!(root) end)
     build = Path.join(root, "test")
-    File.cp_r!(Mix.Project.build_path(), build)
+    # A dependency's priv is a symlink relative to the build, so the copy follows each one:
+    # drand's holds the NIF it loads, and this library compiles against at compile time.
+    File.cp_r!(Mix.Project.build_path(), build, dereference_symlinks: true)
     lib = Path.join(build, "lib/truestamp_verify")
     File.rm!(Path.join(lib, ".mix/compile.elixir"))
     beams = for module <- modules, do: Path.join(lib, "ebin/#{module}.beam")

@@ -38,6 +38,10 @@ defmodule Truestamp.Verify.AgentLines do
   - `/signature/value valid` or `/signature/value invalid`: V under K over `proof_hash`, by
     the strict Verify of section 6.2.
   - For each handover signature's trace row, its pointer and `valid` or `invalid`.
+  - For each drand entropy object's `signature`, its pointer and `valid` or `invalid`:
+    DrandVerify of section 6.5 under the public key of the chain the run's drand entropy
+    pin names, from its DERIVE row, since its part is PREIMAGE and the trace holds no row
+    for it.
   - `keyring match` or `keyring no-match`: whether K is a key of the keyring the run loaded.
   - `environment <value>`: the proof's `environment` member, or `prod` when it has none.
 
@@ -50,7 +54,8 @@ defmodule Truestamp.Verify.AgentLines do
   holds a run of another form; 2 for a fault inside the entry point.
   """
 
-  alias Truestamp.Verify.{Bitcoin, Config, Ed25519, Hash, Instant, JCS, JSON, Keyring, Run, Spec}
+  alias Truestamp.Verify.{Bitcoin, Config, Ed25519, Hash, Instant, JCS, JSON, Keyring, Row, Run}
+  alias Truestamp.Verify.Spec
   alias Truestamp.Verify.Steps.{Configuration, Derive, Input, Shape}
 
   @usage "Usage: mix truestamp.agent_lines RUNS_JSON"
@@ -189,8 +194,11 @@ defmodule Truestamp.Verify.AgentLines do
     end
   end
 
-  defp compute(%Run{proof: proof, public_key: k, signature: v, keyring: keyring}) do
-    {_rows, trace} = proof |> Derive.checks(k, "none") |> Derive.engine()
+  defp compute(%Run{proof: proof, public_key: k, signature: v, keyring: keyring} = run) do
+    {rows, trace} =
+      proof |> Derive.checks(k, "none", run.config.networks.entropy) |> Derive.engine()
+
+    drand = for %Row{values: %{"construction" => "drand"}} = row <- rows, do: row
 
     {handovers, values} =
       Enum.split_with(trace, &String.ends_with?(&1.part, "/handover_signature"))
@@ -205,6 +213,7 @@ defmodule Truestamp.Verify.AgentLines do
           "/signature/value " <> validity(Ed25519.verify(k, proof_hash, v) == :ok)
         ] ++
         Enum.map(handovers, &"/proof#{&1.part} #{validity(&1.status == :pass)}") ++
+        Enum.map(drand, &"/proof#{&1.part} #{validity(&1.status == :pass)}") ++
         [
           "keyring " <> if(Keyring.find(keyring, k), do: "match", else: "no-match"),
           "environment " <> Map.get(proof, "environment", "prod")

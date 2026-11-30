@@ -7,6 +7,27 @@ SPDX-License-Identifier: Apache-2.0
 
 ## Unreleased
 
+- drand, the League of Entropy's beacon, is an entropy source (`Truestamp.Verify.Chains.Drand`),
+  checked by the signature method of SPEC.md section 6.5, which this library names in its
+  claim of conformance (`Conformance.drand_method/0`): at DERIVE, offline and online alike,
+  each drand object's `signature` is checked by DrandVerify (`Truestamp.Verify.DrandVerify`,
+  over drand-ex's BLS12-381 check) under the public key of the chain the run's drand entropy
+  pin names, failing `drand_signature_invalid` with the step that refused it. A round that
+  verifies gives its round time as a candidate for the submitted-after edge, with the basis
+  `drand_round_signed`, so an offline run can draw that edge. SOURCES makes no drand read and
+  gives a drand object no row, and step 0 needs no drand source. The drand pins of
+  `spec/drand-chains.json` pass the load checks of section 6.5 when they compile
+  (`Truestamp.Verify.Spec.DrandChains`). The conformance runner compares each case with
+  `expected`, never `expected_read`, and compares the edges of an offline case whose proof
+  carries a drand object. drand-ex is a new runtime dependency, a GitHub dependency whose NIF
+  builds from source, so compiling this library needs Rust 1.85 or later and a C compiler.
+- `Conformance.output_options/2` takes the vectors directory, to read whether a case's proof
+  carries a drand object, and its option `online?` is now `edges?`;
+  `Steps.Derive.checks/4` takes the run's entropy pins; `Edge` has `signed_by`, and an edge
+  that rests on no read has a nil `source` and `fetched_at` and no `sources`.
+- Follows truestamp-verification at 4ae4d5279421f6c0f2c5ff7f17312660d3e5b146, and passes its
+  540 cases (445 offline, 95 online), each compared with `expected`: `@verification_ref`,
+  `priv/spec/`, `priv/spec.source` and the walkthrough's vectors move to that commit.
 - The first version: every check of the Truestamp proof specification, offline and online,
   passing every conformance case of truestamp-verification at the pinned commit.
 - `livebooks/walkthrough.livemd`, with a **Run in Livebook** button in the README: the

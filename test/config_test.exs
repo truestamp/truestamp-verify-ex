@@ -27,7 +27,12 @@ defmodule Truestamp.Verify.ConfigTest do
 
       assert config.environment == "staging"
       assert config.networks.commitment == %{"bitcoin" => "regtest", "stellar" => "testnet"}
-      assert config.networks.entropy == %{"bitcoin" => "testnet", "stellar" => "testnet"}
+
+      assert config.networks.entropy == %{
+               "bitcoin" => "testnet",
+               "drand" => "mainnet",
+               "stellar" => "testnet"
+             }
     end
 
     test "every trust it takes" do

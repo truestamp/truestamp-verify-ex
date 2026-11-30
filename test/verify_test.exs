@@ -21,7 +21,7 @@ defmodule Truestamp.VerifyTest do
   @replay Verification.path("vectors/corpus/replay/window-established.json")
   @test_pins %{
     commitment: %{"bitcoin" => "regtest", "stellar" => "testnet"},
-    entropy: %{"bitcoin" => "regtest", "stellar" => "testnet"}
+    entropy: %{"bitcoin" => "regtest", "drand" => "testnet", "stellar" => "testnet"}
   }
 
   defp vector_options(extra \\ []),

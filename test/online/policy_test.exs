@@ -59,7 +59,8 @@ defmodule Truestamp.Verify.Online.PolicyTest do
 
       {combined, used} =
         Policy.combine(:first, ["a", "b", "c"], fn s ->
-          send(parent, {:asked, s}) && outcomes[s]
+          send(parent, {:asked, s})
+          outcomes[s]
         end)
 
       assert verdict(combined) == {:pass, nil}

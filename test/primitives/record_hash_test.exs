@@ -184,12 +184,12 @@ defmodule Truestamp.Verify.HashTest do
         end
 
       assert Enum.frequencies(checked) == %{
-               "key_id" => 16,
-               "signing_key_id" => 16,
-               "previous_key_id" => 13
+               "key_id" => 17,
+               "signing_key_id" => 17,
+               "previous_key_id" => 14
              }
 
-      assert length(checked) == 45
+      assert length(checked) == 48
     end
 
     test "every handover signature verifies under the previous key over H(0x62, the event)" do
@@ -208,7 +208,7 @@ defmodule Truestamp.Verify.HashTest do
           refute Ed25519.verify(key, Hash.hash(:block_hash, event), signature) == :ok
         end
 
-      assert length(checked) == 12
+      assert length(checked) == 13
     end
 
     test "every header_time they recompute is the header's nTime written as TIME" do
@@ -222,14 +222,14 @@ defmodule Truestamp.Verify.HashTest do
           assert Instant.format(:time, n_time) == {:ok, row["recomputed"]}
         end
 
-      assert length(checked) == 19
+      assert length(checked) == 21
     end
   end
 
   describe "the sound proofs" do
     test "each is signed by VECTOR_KEY over H(0x50, proof), and only over that proof" do
       proofs = Path.wildcard(Path.join(@root, "vectors/positive/*.proof.json"))
-      assert length(proofs) == 11
+      assert length(proofs) == 12
 
       for path <- proofs do
         {:ok, %{"proof" => proof, "signature" => signature}} = JSON.decode(File.read!(path))

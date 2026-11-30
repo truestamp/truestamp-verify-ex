@@ -12,7 +12,7 @@ Mix.install([
   {:req, "~> 0.7"},
   {:truestamp_verification,
    github: "truestamp/truestamp-verification",
-   ref: "2aeabe4dde6c3ac2e5f898057ef35ccc34de4a6e",
+   ref: "4ae4d5279421f6c0f2c5ff7f17312660d3e5b146",
    app: false,
    compile: false}
 ])
@@ -369,6 +369,11 @@ These DERIVE rows have no trace row:
   step 9 (d).
 * The check of a key's bytes at each key event's `public_key` (section 10.3, key events),
   whose part is PREIMAGE too.
+* For each drand entropy object, the check of its `signature` by DrandVerify under the
+  public key of the chain the run's drand entropy pin names (sections 6.5 and 10.2, step
+  9 (f)). Its part is PREIMAGE. Its row's values give the chain's hash and, when it
+  passes, its candidate for the submitted-after edge: the round time of the object's
+  `round`, computed from the chain's pins, with the basis `drand_round_signed`.
 
 Here is every DERIVE row, in the report's order:
 
@@ -388,14 +393,17 @@ and `skip offline` when none did. When SHAPE passed and the proof carries
 `signing_key_event`, CHAIN ends with KEY_EVENT_COMMITMENT (section 10.3), a row at
 `/signing_key_event`, skipped in the same way.
 
-**12 WINDOW** draws the submission window from the reads of this run only (section 11). No
-time the proof carries is an edge: not `header_time`, not an entropy payload's time, not
-the time inside an id, and not `claims.timestamp`. After a failed row, WINDOW is `skip
-prior_failure` (section 11.3, rule 1). Otherwise, with no read, no candidate exists, so
-WINDOW gives `info window_not_established` (section 11.3). Either way the report's
-`submitted_after` and `submitted_before` are nil, and the run establishes no submission
-window: neither the submitted-after edge nor the submitted-before edge. That is not a
-failure (section 11.3, "Absence never fails"); it is why an offline run ends
+**12 WINDOW** draws the submission window from the reads of this run, and from the drand
+signatures DERIVE verified in it (section 11). No time the proof carries is an edge: not
+`header_time`, not an entropy payload's time, not the time inside an id, and not
+`claims.timestamp`. After a failed row, WINDOW is `skip prior_failure` (section 11.3, rule
+1), and the report's `submitted_after` and `submitted_before` are both nil. Otherwise, with
+no read, the only candidates are the round times of the drand rounds whose signatures
+verified, which rest on no read (section 11.2): a proof that carries one has a
+submitted-after edge offline, the latest of them, and any other has none. No candidate
+exists for the submitted-before edge, so WINDOW gives `info window_not_established`
+(section 11.3), and the run establishes no submission window. That is not a failure
+(section 11.3, "Absence never fails"); it is why an offline run ends
 `internally-consistent`, never `verified`, for a sound production proof signed by a key in
 the compiled pin (sections 8.3, 10.4 and 10.5). The pin holds Truestamp's production key,
 `77e51f02`, so offline a sound production proof that key signed has the attribution
@@ -416,7 +424,17 @@ absent = window_row.values["absent"] || %{}
 IO.puts("")
 
 Enum.each(~w(submitted_after submitted_before)a, fn edge ->
-  IO.puts("#{edge}: #{value_text.(Map.fetch!(report, edge))}")
+  case Map.fetch!(report, edge) do
+    nil ->
+      IO.puts("#{edge}: null")
+
+    drawn ->
+      IO.puts("#{edge}: #{Truestamp.Verify.Edge.instant_string(drawn)} (#{drawn.basis})")
+      IO.puts("  part        #{drawn.part}")
+
+      if signer = drawn.signed_by,
+        do: IO.puts("  signed by   #{signer}, verified in this run against its pinned key")
+  end
 
   case Map.get(absent, Atom.to_string(edge)) do
     nil ->
@@ -680,10 +698,11 @@ print_label.(vector_report)
 An online run gives the verifier a reader, a `Truestamp.Verify.Reader`, and opens the
 external gate of section 10.2 when every row before CHAIN passed. CHAIN then confirms each
 commitment entry on its pinned network, SOURCES confirms each entropy object at its source,
-and each read that confirms an entry gives a candidate for an edge (section 10.4). WINDOW
-draws the submitted-before edge from the earliest candidate of the top-level commitment
-entries, and the submitted-after edge from the latest candidate of the entropy objects
-(section 11).
+and each read that confirms an entry gives a candidate for an edge (section 10.4). A drand
+object is not read: DERIVE has checked its signature, offline and online alike, and its
+row gave its candidate (section 6.5). WINDOW draws the submitted-before edge from the
+earliest candidate of the top-level commitment entries, and the submitted-after edge from
+the latest candidate of the entropy objects (section 11).
 
 This section answers every read from a replay file, `Truestamp.Verify.Readers.Replay`: the
 answers a reader gave, recorded, so the run reads no network and gives the same rows each
@@ -699,7 +718,8 @@ source, under its source policy (section 10.4, what a row read): this case has o
 for each network, `replay`, and the conformance cases `sources-*` give a network several.
 Then it prints each edge: its instant, its basis, the stated assumption the edge rests on
 (sections 11.1 and 11.2), its part, and each source it rests on, read in this run or at
-the time a cache fetched it (section 11.5).
+the time a cache fetched it, or, for an edge of a drand signature, which rests on no read,
+the chain whose pinned key verified it (section 11.5).
 
 The label is `supplied-keyring`: the window is established, but the run is attributed to
 the keyring this notebook supplied, not to Truestamp. Only a run attributed to Truestamp,
@@ -751,6 +771,9 @@ print_edges = fn report ->
         IO.puts("  basis       #{edge.basis}")
         IO.puts("  assumption  #{edge.assumption}")
         IO.puts("  part        #{edge.part}")
+
+        if signer = edge.signed_by,
+          do: IO.puts("  signed by   #{signer}, verified in this run against its pinned key")
 
         for read <- Truestamp.Verify.Edge.sources(edge) do
           read_when =

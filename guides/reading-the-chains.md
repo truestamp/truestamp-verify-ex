@@ -12,6 +12,14 @@ confirms each commitment entry on its pinned network, step 11, SOURCES, confirms
 entropy object at its source, and step 12, WINDOW, draws the window from instants those
 reads gave.
 
+drand is the one entropy source this library never reads. Its objects carry a round's BLS
+signature, which DERIVE checks offline and online alike against the public key of the chain
+the run's drand entropy pin names (SPEC.md section 6.5, the signature method). A round that
+verifies gives its round time, computed from the chain's pins, as a candidate for the
+submitted-after edge, with the basis `drand_round_signed`, so an offline run can draw that
+edge, though never the submitted-before edge. SOURCES gives a drand object no row, and an
+online run needs no drand source.
+
 ## The reader
 
 Every read goes through a `Truestamp.Verify.Reader`, given with the `:reader` option. The

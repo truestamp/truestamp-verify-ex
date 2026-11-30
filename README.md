@@ -45,9 +45,13 @@ Mix.install([
 ])
 ```
 
-The library needs Elixir 1.19 or later. Its one runtime dependency is
-[truestamp_merkle](https://github.com/truestamp/truestamp-merkle-ex). Req is optional:
-without it, the HTTP sources are not compiled, and everything else works.
+The library needs Elixir 1.19 or later. Its runtime dependencies are
+[truestamp_merkle](https://github.com/truestamp/truestamp-merkle-ex) and
+[drand-ex](https://github.com/truestamp/drand-ex), whose BLS12-381 check verifies each
+drand round a proof carries. drand-ex is a GitHub dependency with a Rust NIF, built from
+source, so every machine that compiles this library needs Rust 1.85 or later and a C
+compiler. Req is optional: without it, the HTTP sources are not compiled, and everything
+else works.
 
 ## Guides
 
@@ -105,7 +109,11 @@ cannot be read.
 ## Verifying online
 
 Online, the verifier reads Stellar, Bitcoin and NIST's Randomness Beacon to confirm each
-commitment and entropy value, and draws the submission window from what it read:
+commitment and entropy value, and draws the submission window from what it read. A drand
+round is never read: its BLS signature is checked offline, against the pinned key of the
+chain the run's drand pin names, and a round that verifies gives its round time as a
+candidate for the submitted-after edge, offline too (SPEC.md section 6.5, the signature
+method):
 
 ```elixir
 {:ok, report} = Truestamp.Verify.verify(proof_bytes, Truestamp.Verify.Online.defaults())

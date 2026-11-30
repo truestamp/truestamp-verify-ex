@@ -365,7 +365,14 @@ defmodule Truestamp.Verify.CLI do
     ]
   end
 
-  # SPEC.md 11.5: the edge names each source it rests on.
+  # SPEC.md 11.5: the edge names each source it rests on, or, for one that rests on no read,
+  # a drand signature's, the chain whose pinned key this run verified it against.
+  defp edge_line(caption, %Edge{signed_by: signer} = edge, _window, _name)
+       when is_binary(signer) do
+    "#{caption}: #{Edge.instant_string(edge)} (#{edge.basis}, signed by #{signer}, " <>
+      "verified in this run against its pinned key)\n"
+  end
+
   defp edge_line(caption, %Edge{} = edge, _window, _name) do
     reads =
       Enum.map_join(Edge.sources(edge), "; ", fn read ->

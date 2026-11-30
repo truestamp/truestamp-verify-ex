@@ -127,7 +127,9 @@ defmodule Truestamp.Verify.Readers.HTTPTest do
 
   describe "an online run, every server stubbed" do
     # The answers of the replay `window-established.json` as each server's API writes them:
-    # a regtest node for Bitcoin, Horizon for Stellar, and the Beacon for NIST.
+    # a regtest node for Bitcoin, Horizon for Stellar, and the Beacon for NIST. Its drand
+    # round is for a verifier of the read method: this library checks the signature at
+    # DERIVE and reads no drand relay (SPEC.md 6.5), so it has no server for it.
     setup do
       {:ok, %{"reads" => reads}} =
         "vectors/corpus/replay/window-established.json"
@@ -137,6 +139,7 @@ defmodule Truestamp.Verify.Readers.HTTPTest do
 
       found =
         for %{"read" => read, "answer" => %{"outcome" => "found", "value" => value}} <- reads,
+            read["kind"] != "drand_round",
             do: {read, value}
 
       answer = fn kind, params ->
@@ -269,7 +272,7 @@ defmodule Truestamp.Verify.Readers.HTTPTest do
 
       pins = %{
         commitment: %{"bitcoin" => "regtest", "stellar" => "testnet"},
-        entropy: %{"bitcoin" => "regtest", "stellar" => "testnet"}
+        entropy: %{"bitcoin" => "regtest", "drand" => "testnet", "stellar" => "testnet"}
       }
 
       config =

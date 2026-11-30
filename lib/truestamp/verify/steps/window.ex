@@ -9,11 +9,12 @@ defmodule Truestamp.Verify.Steps.Window do
   - **The submitted-before edge** is the earliest candidate of the CHAIN rows that passed
     for the top-level entries, `/commitments/C` (section 11.1); the entries at
     `/signing_key_event/commitments` never give one.
-  - **The submitted-after edge** is the latest candidate of the SOURCES rows that passed
-    (section 11.2).
+  - **The submitted-after edge** is the latest candidate of the SOURCES rows that passed,
+    and of the DERIVE rows of drand signatures that passed, which rest on no read, so an
+    offline run can draw this edge (section 11.2).
   - Of two candidates at the same instant, the edge is the first in the order of their
     rows. Instants compare exactly, at the precision each source gives: milliseconds for
-    NIST and for the time inside an id, and seconds for Stellar and Bitcoin.
+    NIST and for the time inside an id, and seconds for Stellar, Bitcoin and drand.
 
   WINDOW gives the first of these rows that applies, with a null part (section 11.3):
 
@@ -30,9 +31,9 @@ defmodule Truestamp.Verify.Steps.Window do
   informs and changes no label.
 
   The row's `values` give every candidate the run read, each edge that exists, and, for
-  each edge that does not, its reason: the part and code of each CHAIN or SOURCES row that
-  could have given a candidate, a list that is empty when the proof carries none, as for a
-  block proof's submitted-after edge. Absence never fails.
+  each edge that does not, its reason: the part and code of each CHAIN or SOURCES row, or
+  drand row of DERIVE, that could have given a candidate, a list that is empty when the
+  proof carries none, as for a block proof's submitted-after edge. Absence never fails.
   """
 
   alias Truestamp.Verify.{Chains, Edge, Row, Run}
@@ -98,7 +99,11 @@ defmodule Truestamp.Verify.Steps.Window do
       |> absent(
         "submitted_after",
         after_edge,
-        for(%Row{step: :sources} = row <- run.rows, do: reason(row))
+        for(
+          %Row{step: step, part: part} = row <- run.rows,
+          step == :sources or (step == :derive and part in run.derive_candidate_parts),
+          do: reason(row)
+        )
       )
 
     edges =

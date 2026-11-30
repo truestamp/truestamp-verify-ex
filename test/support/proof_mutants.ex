@@ -127,7 +127,7 @@ defmodule Truestamp.Verify.Test.ProofMutants do
   @spec optional_members(map()) :: [list()]
   def optional_members(proof) do
     top = for name <- ~w(constructions signing_key_event), do: [name]
-    entropy = ~w(entropy_bitcoin entropy_nist entropy_stellar)
+    entropy = ~w(entropy_bitcoin entropy_drand entropy_nist entropy_stellar)
 
     by_type =
       case proof["type"] do

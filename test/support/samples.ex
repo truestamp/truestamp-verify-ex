@@ -24,6 +24,7 @@ defmodule Truestamp.Verify.Test.Samples do
       "entropy_nist" => entropy("nist"),
       "entropy_stellar" => entropy("stellar"),
       "entropy_bitcoin" => entropy("bitcoin"),
+      "entropy_drand" => entropy("drand"),
       "block" => block_proof(),
       "beacon" => beacon(),
       "beacon_empty" => beacon_empty()
@@ -243,6 +244,11 @@ defmodule Truestamp.Verify.Test.Samples do
     %{"network" => "mainnet", "payload" => payload, "source" => "bitcoin"}
   end
 
+  defp entropy_object("drand") do
+    payload = %{"round" => 33_718_272, "signature" => String.duplicate("a5", 48)}
+    %{"network" => "mainnet", "payload" => payload, "source" => "drand"}
+  end
+
   defp observation(source) do
     %{
       "entropy" => entropy_object(source),
@@ -276,6 +282,7 @@ defmodule Truestamp.Verify.Test.Samples do
     witness_hashes = %{
       "block" => hex64("witness block"),
       "entropy_bitcoin" => hex64("witness bitcoin"),
+      "entropy_drand" => hex64("witness drand"),
       "entropy_nist" => hex64("witness nist"),
       "entropy_stellar" => hex64("witness stellar")
     }
@@ -298,6 +305,7 @@ defmodule Truestamp.Verify.Test.Samples do
     witnesses = %{
       "block" => block("plain", 3),
       "entropy_bitcoin" => entropy_object("bitcoin"),
+      "entropy_drand" => entropy_object("drand"),
       "entropy_nist" => entropy_object("nist"),
       "entropy_stellar" => entropy_object("stellar")
     }
@@ -340,7 +348,8 @@ defmodule Truestamp.Verify.Test.Samples do
   end
 
   defp beacon do
-    observations = Map.new(~w(bitcoin nist stellar), &{"entropy_#{&1}", observation(&1)})
+    observations =
+      Map.new(~w(bitcoin drand nist stellar), &{"entropy_#{&1}", observation(&1)})
 
     "beacon"
     |> common("revocation")

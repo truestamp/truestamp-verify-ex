@@ -7,7 +7,9 @@ defmodule Truestamp.Verify.Steps.Sources do
 
   SOURCES gives one row for each entropy object P carries: `/subject/entropy` in an entropy
   type, each `/witnesses/entropy_X` in an item and each `/observations/entropy_X/entropy` in
-  a beacon, at the pointer of the object, in document order. Each is read by its source's
+  a beacon, at the pointer of the object, in document order, but an object of a source
+  confirmed at DERIVE (`c:Truestamp.Verify.EntropySource.confirmed_at/0`), drand's under
+  the signature method of section 6.5, which SOURCES does not read and gives no row. Each is read by its source's
   rule (`c:Truestamp.Verify.EntropySource.entropy/2`), on the network of the entropy pin for
   that source, which can differ from the commitment pin of the same chain. A read that
   contradicts the proof is `entropy_mismatch`, and a passing row gives a candidate for the
@@ -25,6 +27,7 @@ defmodule Truestamp.Verify.Steps.Sources do
     {rows, run} =
       proof
       |> Layout.entropy_objects()
+      |> Enum.filter(fn {_at, source, _object} -> source.confirmed_at() == :sources end)
       |> Pointer.sort_by(&elem(&1, 0))
       |> Enum.map_reduce(run, fn {at, source, object}, run ->
         network =

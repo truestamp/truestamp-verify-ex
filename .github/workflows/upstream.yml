@@ -51,6 +51,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
+      - name: Check the Rust toolchain
+        # drand-ex, a GitHub dependency, builds its NIF (BLS12-381 over blst) from source,
+        # which needs Rust 1.85 or later and a C compiler. The runner image ships stable Rust
+        # through rustup; the build output lives under deps/drand, which the cache keeps.
+        run: rustc --version && cargo --version
+
       - name: Restore the dependencies and builds
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
