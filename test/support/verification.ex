@@ -36,6 +36,23 @@ defmodule Truestamp.Verify.Test.Verification do
     String.trim(commit)
   end
 
+  @doc """
+  The digest of the current constructions text, as SPEC.md section 7.3 states it: the text
+  Truestamp issues proofs under. Every other file under `spec/constructions/` is an earlier
+  text, still accepted (section 7.2).
+  """
+  @spec current_constructions_digest() :: String.t()
+  def current_constructions_digest do
+    [digest] =
+      Regex.run(
+        ~r/The current text: \d+ rows, [\d,]+ octets under JCS, digest\s+`([0-9a-f]{64})`/,
+        File.read!(path("SPEC.md")),
+        capture: :all_but_first
+      )
+
+    digest
+  end
+
   @doc "The lowercase hex SHA-256 of the checkout's `MANIFEST.sha256`, the digest a claim cites."
   @spec manifest_sha256() :: String.t()
   def manifest_sha256,

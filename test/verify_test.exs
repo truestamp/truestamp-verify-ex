@@ -14,6 +14,7 @@ defmodule Truestamp.VerifyTest do
   alias Truestamp.Verify.{Config, Edge, Fault, JCS, Keyring, ReadError, Rejection, Report, Row}
   alias Truestamp.Verify.KeyringSources
   alias Truestamp.Verify.Readers.Replay
+  alias Truestamp.Verify.Spec.Constructions
   alias Truestamp.Verify.Test.{Cases, FakeReader, Signing, StrictJSON, Verification}
 
   @item Verification.path("vectors/positive/item.proof.json")
@@ -93,6 +94,58 @@ defmodule Truestamp.VerifyTest do
       assert_raise ArgumentError, fn ->
         Verify.verify_file(@item, vector_options(until: :verdict))
       end
+    end
+  end
+
+  # The regression of truestamp-verification 4ae4d527, which dropped the genesis text from
+  # spec/constructions/: every proof Truestamp issued under it, before drand became an entropy
+  # source, failed construction_mismatch at SHAPE. A text is only ever added (SPEC.md 7.2).
+  describe "a proof issued under the genesis constructions text (section 7.3)" do
+    @genesis_text "c0d70826d7501d5089184d1947bad3dcc33c3172269d425f16fc0025ed07df49"
+    @current_text "cc0cc252b89ae7bceb9c8a69b42544b828e4f0171ffe2868641d1e0e09bef377"
+    @sound Verification.path("vectors/positive/item-genesis-witness.proof.json")
+    @sound_trace Verification.path("vectors/positive/item-genesis-witness.trace.json")
+
+    defp genesis_proof(mode),
+      do:
+        Verification.path(
+          "vectors/negative/sameness-#{mode}_c0d70826-item-genesis-witness.proof.json"
+        )
+
+    test "CONSTRUCTIONS_ACCEPTED holds the genesis text and the current one" do
+      assert Constructions.accepted() == [@genesis_text, @current_text]
+      assert Constructions.accepted?(@genesis_text)
+      assert Constructions.accepted?(@current_text)
+      refute Constructions.accepted?(String.duplicate("0", 64))
+    end
+
+    test "verifies as the sound proof does when it carries the text in full" do
+      path = genesis_proof("text")
+      text = File.read!(path) |> JSON.decode!() |> get_in(["proof", "constructions"])
+
+      assert :sha256 |> :crypto.hash(JCS.encode(text)) |> Base.encode16(case: :lower) ==
+               @genesis_text
+
+      assert {:ok, report} = Verify.verify_file(path, vector_options())
+      assert {:ok, sound} = Verify.verify_file(@sound, vector_options())
+      assert report.label == :supplied_keyring
+      assert Report.failures(report) == []
+      assert Report.reduce(report, true) == Report.reduce(sound, true)
+      assert Report.trace_json(report) == File.read!(@sound_trace)
+    end
+
+    test "verifies as the sound proof does when it carries the text by reference" do
+      path = genesis_proof("reference")
+      reference = File.read!(path) |> JSON.decode!() |> get_in(["proof", "constructions"])
+
+      assert reference ==
+               "https://www.truestamp.com/.well-known/constructions-#{@genesis_text}.json"
+
+      assert {:ok, report} = Verify.verify_file(path, vector_options())
+      assert {:ok, sound} = Verify.verify_file(@sound, vector_options())
+      assert report.label == :supplied_keyring
+      assert Report.failures(report) == []
+      assert Report.reduce(report) == Report.reduce(sound)
     end
   end
 

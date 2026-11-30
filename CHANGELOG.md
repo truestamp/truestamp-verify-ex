@@ -7,6 +7,14 @@ SPDX-License-Identifier: Apache-2.0
 
 ## Unreleased
 
+- A proof issued under the genesis constructions text, c0d70826, carried in full or by
+  reference, verifies again; since truestamp-verification 4ae4d527 every such proof failed
+  `construction_mismatch`. CONSTRUCTIONS_ACCEPTED is still compiled from every file under
+  `spec/constructions/`, which now holds that text again beside the current one, cc0cc252.
+  The tests check section 7.3 as it now reads: the prefixed hashes of every text against the
+  registry, the rows of the current text alone, and each earlier text 7.3 names. Follows
+  truestamp-verification at 9a3fb66e26edba83fbd0d74c964d46a10946288e and passes its 556
+  cases (461 offline, 95 online), the 16 new sameness cases of the genesis text among them.
 - drand, the League of Entropy's beacon, is an entropy source (`Truestamp.Verify.Chains.Drand`),
   checked by the signature method of SPEC.md section 6.5, which this library names in its
   claim of conformance (`Conformance.drand_method/0`): at DERIVE, offline and online alike,

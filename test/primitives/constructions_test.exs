@@ -4,9 +4,11 @@
 defmodule Truestamp.Verify.Spec.ConstructionsTest do
   # The accepted constructions texts, spec/constructions/<d>.json (SPEC.md 7 and 9). Each file
   # holds a text's exact JCS bytes (spec_files_test.exs checks that form) and is named by their
-  # SHA-256, the digest d that section 7.2 checks. The last two describes are the checks
-  # section 7.3 asks of every implementation's CI: each SHA-256(0xNN || ...) in the text names
-  # the registry's byte and preimage, and the set of rows is the spec's.
+  # SHA-256, the digest d that section 7.2 checks. One is the current text, which 7.3 prints;
+  # the others are the earlier texts 7.3 names, accepted still, since a text is only ever
+  # added. The describes after the files' are the checks section 7.3 asks of every
+  # implementation's CI: each SHA-256(0xNN || ...) in every text names the registry's byte and
+  # preimage, and the current text's set of rows is the spec's.
   use ExUnit.Case, async: true
 
   alias Truestamp.Verify.Test.StrictJSON
@@ -17,6 +19,14 @@ defmodule Truestamp.Verify.Spec.ConstructionsTest do
   @files @dir |> Path.join("*") |> Path.wildcard(match_dot: true) |> Enum.sort()
   @external_resource @spec_md
   for file <- @files, do: @external_resource(file)
+
+  # Every text Truestamp has issued proofs under. A text is never removed from
+  # spec/constructions/ (SPEC.md 7.2 and 9), so each of these stays there; a later commit may
+  # add another.
+  @ever_accepted [
+    "c0d70826d7501d5089184d1947bad3dcc33c3172269d425f16fc0025ed07df49",
+    "cc0cc252b89ae7bceb9c8a69b42544b828e4f0171ffe2868641d1e0e09bef377"
+  ]
 
   defp spec_md, do: File.read!(@spec_md)
 
@@ -39,8 +49,34 @@ defmodule Truestamp.Verify.Spec.ConstructionsTest do
     {section, text}
   end
 
-  defp stated_digest(section),
-    do: ~r/digest\s+`([0-9a-f]{64})`/ |> Regex.run(section, capture: :all_but_first) |> hd()
+  # "The current text: N rows, N octets under JCS, digest `d`", as {d, rows, octets}.
+  defp current(section) do
+    [rows, octets, digest] =
+      Regex.run(
+        ~r/The current text: (\d+) rows, ([\d,]+) octets under JCS, digest\s+`([0-9a-f]{64})`/,
+        section,
+        capture: :all_but_first
+      )
+
+    {digest, integer(rows), integer(octets)}
+  end
+
+  # The "Earlier texts" paragraph: each "digest `d`, has N rows and N octets under JCS", as
+  # {d, rows, octets}.
+  defp earlier(section) do
+    [_before, paragraph] = String.split(section, "\n**Earlier texts.**", parts: 2)
+    [paragraph | _after] = String.split(paragraph, "\n\n", parts: 2)
+
+    for [digest, rows, octets] <-
+          Regex.scan(
+            ~r/digest\s+`([0-9a-f]{64})`,\s+has\s+(\d+)\s+rows\s+and\s+([\d,]+)\s+octets\s+under\s+JCS/,
+            paragraph,
+            capture: :all_but_first
+          ),
+        do: {digest, integer(rows), integer(octets)}
+  end
+
+  defp file(digest), do: Path.join(@dir, digest <> ".json")
 
   describe "the files" do
     test "are each named by the SHA-256 of their bytes" do
@@ -49,22 +85,44 @@ defmodule Truestamp.Verify.Spec.ConstructionsTest do
       end
     end
 
-    test "are exactly the text 7.3 prints, under the digest, row count and size 7.3 states" do
+    test "hold the text 7.3 prints, under the digest, row count and size 7.3 states" do
       {section, text} = section_7_3()
-      digest = stated_digest(section)
-
-      [rows, octets] =
-        Regex.run(~r/(\d+) rows, ([\d,]+) octets under JCS/, section, capture: :all_but_first)
+      {digest, rows, octets} = current(section)
 
       jcs = StrictJSON.jcs(text)
       assert sha256_hex(jcs) == digest
-      assert map_size(text) == integer(rows)
-      assert byte_size(jcs) == integer(octets)
+      assert map_size(text) == rows
+      assert byte_size(jcs) == octets
+      assert File.read!(file(digest)) == jcs
+    end
 
-      # CONSTRUCTIONS_ACCEPTED is the digests of these files (section 9), so today it is 7.3's
-      # digest alone.
-      assert Enum.map(@files, &Path.basename/1) == [digest <> ".json"]
-      assert File.read!(Path.join(@dir, digest <> ".json")) == jcs
+    test "hold each earlier text 7.3 names, under the row count and size 7.3 states" do
+      {section, _text} = section_7_3()
+      earlier = earlier(section)
+      assert earlier != []
+
+      for {digest, rows, octets} <- earlier do
+        bytes = File.read!(file(digest))
+        text = read_json(file(digest))
+        assert StrictJSON.jcs(text) == bytes, digest
+        assert map_size(text) == rows, digest
+        assert byte_size(bytes) == octets, digest
+      end
+    end
+
+    test "are the current text and the earlier ones, and keep every text ever accepted" do
+      # CONSTRUCTIONS_ACCEPTED is the digests of these files (section 9): the current text
+      # and every earlier one.
+      {section, _text} = section_7_3()
+      {current, _rows, _octets} = current(section)
+      named = [current | for({digest, _, _} <- earlier(section), do: digest)]
+      on_disk = Enum.map(@files, &Path.basename(&1, ".json"))
+
+      assert Enum.sort(named) == on_disk
+      assert Enum.uniq(named) == named
+
+      assert @ever_accepted -- on_disk == [],
+             "a text is never removed from spec/constructions/: restore #{inspect(@ever_accepted -- on_disk)}"
     end
 
     test "hold only printable ASCII values with no quote or backslash, as 7.3 says" do
@@ -77,14 +135,15 @@ defmodule Truestamp.Verify.Spec.ConstructionsTest do
       {section, text} = section_7_3()
 
       [reference, none] =
-        ~r/Reference mode saves ([\d,]+) octets per proof, and `none` ([\d,]+) more/
+        ~r/Reference mode saves\s+([\d,]+)\s+octets per proof, and\s+`none`\s+([\d,]+)\s+more/
         |> Regex.run(section, capture: :all_but_first)
         |> Enum.map(&integer/1)
 
       [template] =
         Regex.run(~r/the string `(https:[^`]+<d>\.json)`/, spec_md(), capture: :all_but_first)
 
-      url = JSON.encode!(String.replace(template, "<d>", stated_digest(section)))
+      {digest, _rows, _octets} = current(section)
+      url = JSON.encode!(String.replace(template, "<d>", digest))
 
       # In JCS(proof) the member is "constructions":VALUE, with one comma beside it.
       assert byte_size(StrictJSON.jcs(text)) - byte_size(url) == reference
@@ -118,7 +177,7 @@ defmodule Truestamp.Verify.Spec.ConstructionsTest do
     {"signature", "JCS(proof)"} => {"proof_hash", "JCS(proof)"}
   }
 
-  describe "every SHA-256(0xNN || ...) in a text" do
+  describe "every SHA-256(0xNN || ...) in a text, the current one and each earlier one" do
     test "names the registry's byte and preimage" do
       # prefixes.json is SPEC.md 4.3's table, row for row (spec_files_test.exs).
       registry = read_json(Path.join(@root, "spec/prefixes.json"))
@@ -167,14 +226,14 @@ defmodule Truestamp.Verify.Spec.ConstructionsTest do
   defp closing(<<char, rest::binary>>, depth, acc), do: closing(rest, depth, acc <> <<char>>)
 
   describe "the rows" do
-    test "of a text are the rows 7.3 prints" do
-      {_section, text} = section_7_3()
+    test "of the current text are the rows 7.3 prints" do
+      # The current text only: an earlier text has the rows of its time (7.3, "Earlier
+      # texts"), and the genesis text has no drand row.
+      {section, text} = section_7_3()
+      {digest, _rows, _octets} = current(section)
       listed = Map.keys(text)
-
-      for file <- @files do
-        rows = file |> read_json() |> Map.keys()
-        assert {rows -- listed, listed -- rows} == {[], []}, Path.basename(file)
-      end
+      rows = digest |> file() |> read_json() |> Map.keys()
+      assert {rows -- listed, listed -- rows} == {[], []}
     end
 
     test "include every row SPEC.md names as a row of 7.3" do

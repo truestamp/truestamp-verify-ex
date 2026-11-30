@@ -17,10 +17,10 @@ defmodule Truestamp.Verify.Test.ProofMutants do
   """
 
   alias Truestamp.Verify.JSON
-  alias Truestamp.Verify.Test.Samples
+  alias Truestamp.Verify.Test.{Samples, Verification}
 
-  @positive Truestamp.Verify.Test.Verification.path("vectors/positive")
-  @constructions Truestamp.Verify.Test.Verification.path("spec/constructions")
+  @positive Verification.path("vectors/positive")
+  @constructions Verification.path("spec/constructions")
   @reference "https://www.truestamp.com/.well-known/constructions-"
 
   @empty_root "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -44,12 +44,14 @@ defmodule Truestamp.Verify.Test.ProofMutants do
   @doc """
   Every sound value of P: each positive proof's, and each sample's, keyed by
   `"positive <name>"` or `"sample <name>"`. A sample's hashes are not computed, and neither
-  is its constructions member: here a sample that carries a text carries the accepted one,
-  and a sample that carries a reference names it, so each passes every check of SHAPE.
+  is its constructions member: here a sample that carries a text carries the current one
+  (SPEC.md 7.3), and a sample that carries a reference names it, so each passes every check
+  of SHAPE.
   """
   @spec bases() :: %{String.t() => map()}
   def bases do
-    [text_file] = Path.wildcard(Path.join(@constructions, "*.json"))
+    text_file = Path.join(@constructions, Verification.current_constructions_digest() <> ".json")
+
     {:ok, text} = text_file |> File.read!() |> JSON.decode()
     url = @reference <> Path.basename(text_file)
 

@@ -12,7 +12,7 @@ Mix.install([
   {:req, "~> 0.7"},
   {:truestamp_verification,
    github: "truestamp/truestamp-verification",
-   ref: "4ae4d5279421f6c0f2c5ff7f17312660d3e5b146",
+   ref: "9a3fb66e26edba83fbd0d74c964d46a10946288e",
    app: false,
    compile: false}
 ])
