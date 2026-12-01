@@ -9,7 +9,7 @@ defmodule Truestamp.Verify.ConformanceModuleTest do
 
   use ExUnit.Case, async: true
 
-  alias Truestamp.Verify.{Conformance, Fault, JSON, ReadError}
+  alias Truestamp.Verify.{Conformance, Fault, JCS, JSON, ReadError}
   alias Truestamp.Verify.Readers.Replay
   alias Truestamp.Verify.Test.{Cases, Verification}
 
@@ -263,18 +263,42 @@ defmodule Truestamp.Verify.ConformanceModuleTest do
   describe "main/1" do
     @cases Verification.path("vectors/cases.json")
 
-    test "writes the document of every case, or of the offline ones under --offline-only" do
-      offline = Enum.reject(Cases.all(), &Conformance.online?/1)
-      expected = Conformance.document(offline, @vectors)
+    # A few offline cases among online ones, in the file's order, in a directory that links
+    # to every other entry of the vectors, so each path a case holds still resolves. The
+    # whole corpus would be run three times over, and that outgrew the test timeout.
+    @tag :tmp_dir
+    test "writes the document of every case, or of the offline ones under --offline-only", %{
+      tmp_dir: dir
+    } do
+      {online, offline} =
+        Cases.all()
+        |> Enum.with_index()
+        |> Enum.split_with(fn {kase, _} -> Conformance.online?(kase) end)
 
-      for argv <- [[@cases, "--offline-only"], ["--offline-only", @cases]] do
+      chosen =
+        (Enum.take(offline, 3) ++ Enum.take(online, 2))
+        |> Enum.sort_by(&elem(&1, 1))
+        |> Enum.map(&elem(&1, 0))
+
+      for entry <- File.ls!(@vectors), entry != "cases.json" do
+        File.ln_s!(Path.join(@vectors, entry), Path.join(dir, entry))
+      end
+
+      cases = Path.join(dir, "cases.json")
+      File.write!(cases, JCS.encode(chosen))
+
+      kept = Enum.reject(chosen, &Conformance.online?/1)
+      expected = Conformance.document(kept, @vectors)
+
+      for argv <- [[cases, "--offline-only"], ["--offline-only", cases]] do
         assert {0, ^expected, summary} = Conformance.main(argv)
-        left_out = length(Cases.all()) - length(offline)
 
         assert summary =~
-                 "Ran #{length(offline)} cases of #{@cases} by the drand signature method; " <>
-                   "left out #{left_out} online"
+                 "Ran 3 cases of #{cases} by the drand signature method; left out 2 online"
       end
+
+      assert {0, everything, _summary} = Conformance.main([cases])
+      assert everything == Conformance.document(chosen, @vectors)
     end
 
     @tag :tmp_dir
