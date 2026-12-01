@@ -7,6 +7,14 @@ SPDX-License-Identifier: Apache-2.0
 
 ## Unreleased
 
+- CONSTRUCTIONS_ACCEPTED holds a third text, 032062ae, now the current one: its `checks`
+  row says a Merkle walk starts from a computed hash and walks with the carried leaf index,
+  tree size and path. The drand text, cc0cc252, becomes an earlier text and stays accepted
+  beside the genesis text, c0d70826. Follows truestamp-verification at
+  ee445d5c3be5abad8563e31f5ad16eb4df6948be and passes its 580 cases (485 offline, 95
+  online), among them the 24 new sameness cases of the drand text, which cover every sound
+  proof, drand ones included. The 3.8 size test now reads the octets reference mode saves
+  from section 7.3 instead of naming them.
 - A proof issued under the genesis constructions text, c0d70826, carried in full or by
   reference, verifies again; since truestamp-verification 4ae4d527 every such proof failed
   `construction_mismatch`. CONSTRUCTIONS_ACCEPTED is still compiled from every file under

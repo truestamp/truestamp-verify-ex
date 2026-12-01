@@ -1,7 +1,8 @@
 {
-  "commit": "9a3fb66e26edba83fbd0d74c964d46a10946288e",
+  "commit": "ee445d5c3be5abad8563e31f5ad16eb4df6948be",
   "files": {
     "spec/constants.json": "16501d3d455ab90d476957b1923d112814c6280279f58311d5e389a4d105ee9a",
+    "spec/constructions/032062aec02be55f4fdf00a6fe9d07c4dbef8dcf472f13981220f85549b159f5.json": "032062aec02be55f4fdf00a6fe9d07c4dbef8dcf472f13981220f85549b159f5",
     "spec/constructions/c0d70826d7501d5089184d1947bad3dcc33c3172269d425f16fc0025ed07df49.json": "c0d70826d7501d5089184d1947bad3dcc33c3172269d425f16fc0025ed07df49",
     "spec/constructions/cc0cc252b89ae7bceb9c8a69b42544b828e4f0171ffe2868641d1e0e09bef377.json": "cc0cc252b89ae7bceb9c8a69b42544b828e4f0171ffe2868641d1e0e09bef377",
     "spec/drand-chains.json": "e5d0dc88be616cefe7dd8e5b2545df423eabec8daf2957bcbbfce7282c9628bc",
@@ -17,6 +18,6 @@
     "spec/small-order-keys.json": "ffce98a8251ba283a9a5fb1f9e50fd4ae416a740db6a596652068e814c4a8dcc",
     "spec/value-classes.json": "fe7b7a098073d309c247c6898de5a7ccf88dbd33be3679ba796d6a32d8cab4e3"
   },
-  "manifest_sha256": "34d0bd923db807309da60fedc1dc1ae18160aff00b1eb52c7fb6948993706589",
+  "manifest_sha256": "d23b781de8ed72ec9427f1776e9545c872817b6c4a61e27c9ecc89126d317f73",
   "repository": "https://github.com/truestamp/truestamp-verification"
 }

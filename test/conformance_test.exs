@@ -24,32 +24,40 @@ defmodule Truestamp.Verify.ConformanceTest do
 
   test "the cases file holds cases" do
     {:ok, cases} = Conformance.cases(Path.join(@vectors, "cases.json"))
-    assert length(cases) >= 556
+    assert length(cases) >= 580
   end
 
   # Pinned: a run against truestamp-verification's main (.github/workflows/upstream.yml)
   # reads another commit, whose cases may number more, and leaves this test out.
   @tag :pinned
-  test "the pinned commit's cases: 556, of them 461 offline and 95 online" do
+  test "the pinned commit's cases: 580, of them 485 offline and 95 online" do
     {:ok, cases} = Conformance.cases(Path.join(@vectors, "cases.json"))
-    assert length(cases) == 556
+    assert length(cases) == 580
     assert Enum.count(cases, &Conformance.online?/1) == 95
-    assert Enum.count(cases, &(not Conformance.online?(&1))) == 461
-    assert length(Enum.uniq_by(cases, & &1["id"])) == 556
+    assert Enum.count(cases, &(not Conformance.online?(&1))) == 485
+    assert length(Enum.uniq_by(cases, & &1["id"])) == 580
   end
 
-  # Pinned, as above. SPEC.md 13.3: the 16 offline sameness cases of the genesis text,
-  # c0d70826, carried in full or by reference, each expected to give its sound proof's label
-  # and rows, and its trace where the case names one (each carrying the text in full).
+  # Pinned, as above. SPEC.md 13.3: the offline sameness cases of each earlier text, carried
+  # in full or by reference, each expected to give its sound proof's label and rows, and its
+  # trace where the case names one (each carrying the text in full): 16 of the genesis text,
+  # c0d70826, over the sound proofs with no drand object, and 24 of the drand text,
+  # cc0cc252, over every sound proof.
   @tag :pinned
-  test "the pinned commit's cases of the genesis constructions text: 16, each sound" do
-    {:ok, cases} = Conformance.cases(Path.join(@vectors, "cases.json"))
-    genesis = Enum.filter(cases, &String.contains?(&1["id"], "_c0d70826-"))
-    sound = Map.new(cases, &{&1["id"], &1})
-    assert length(genesis) == 16
+  for {short, count} <- [{"c0d70826", 16}, {"cc0cc252", 24}] do
+    test "the pinned commit's cases of the earlier constructions text #{short}: #{count}, each sound" do
+      earlier_text_cases(unquote(short), unquote(count))
+    end
+  end
 
-    for %{"id" => id} = kase <- genesis do
-      [_mode, name] = String.split(id, "_c0d70826-", parts: 2)
+  defp earlier_text_cases(short, count) do
+    {:ok, cases} = Conformance.cases(Path.join(@vectors, "cases.json"))
+    earlier = Enum.filter(cases, &String.contains?(&1["id"], "_#{short}-"))
+    sound = Map.new(cases, &{&1["id"], &1})
+    assert length(earlier) == count
+
+    for %{"id" => id} = kase <- earlier do
+      [_mode, name] = String.split(id, "_#{short}-", parts: 2)
       refute Conformance.online?(kase), id
       expected = sound["sound-" <> name]["expected"]
       assert Map.take(kase["expected"], ~w(label rows)) == Map.take(expected, ~w(label rows)), id
@@ -62,9 +70,9 @@ defmodule Truestamp.Verify.ConformanceTest do
   # methods gives the read method's as `expected_read`; this library uses the signature
   # method, so it is compared with `expected` alone.
   @tag :pinned
-  test "the pinned commit's cases that give the read method's output: 199" do
+  test "the pinned commit's cases that give the read method's output: 207" do
     {:ok, cases} = Conformance.cases(Path.join(@vectors, "cases.json"))
-    assert Enum.count(cases, &Map.has_key?(&1, "expected_read")) == 199
+    assert Enum.count(cases, &Map.has_key?(&1, "expected_read")) == 207
     assert Conformance.drand_method() == "signature"
   end
 

@@ -76,8 +76,10 @@ defmodule Truestamp.Verify.SpecTest do
       assert Constants.all() == Data.read!("constants.json")
       assert Data.path("schema.json") == Path.join([@priv, "spec", "schema.json"])
 
-      # The genesis text and the current one (SPEC.md 7.3): a text is only ever added.
+      # The current text, the genesis text and the drand text (SPEC.md 7.3), sorted: a text
+      # is only ever added.
       assert Constructions.accepted() == [
+               "032062aec02be55f4fdf00a6fe9d07c4dbef8dcf472f13981220f85549b159f5",
                "c0d70826d7501d5089184d1947bad3dcc33c3172269d425f16fc0025ed07df49",
                "cc0cc252b89ae7bceb9c8a69b42544b828e4f0171ffe2868641d1e0e09bef377"
              ]

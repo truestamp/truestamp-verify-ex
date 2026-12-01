@@ -25,7 +25,8 @@ defmodule Truestamp.Verify.Spec.ConstructionsTest do
   # add another.
   @ever_accepted [
     "c0d70826d7501d5089184d1947bad3dcc33c3172269d425f16fc0025ed07df49",
-    "cc0cc252b89ae7bceb9c8a69b42544b828e4f0171ffe2868641d1e0e09bef377"
+    "cc0cc252b89ae7bceb9c8a69b42544b828e4f0171ffe2868641d1e0e09bef377",
+    "032062aec02be55f4fdf00a6fe9d07c4dbef8dcf472f13981220f85549b159f5"
   ]
 
   defp spec_md, do: File.read!(@spec_md)

@@ -257,14 +257,21 @@ defmodule Truestamp.Verify.Spec.DatasTest do
                  ~w(item entropy_nist entropy_stellar entropy_bitcoin entropy_drand block beacon)
                )
 
-      # The constructions text in full is 9,633 octets longer than its reference, and the
-      # reference 140 longer than none, whatever the proof.
+      text = String.replace(spec_md(), ~r/\s+/, " ")
+
+      # The constructions text in full is longer than its reference by what section 7.3 says
+      # reference mode saves, and the reference 140 longer than none, whatever the proof.
+      [saved, none_saves] =
+        ~r/Reference mode saves ([0-9,]+) octets per proof, and `none` ([0-9,]+) more/
+        |> Regex.run(text, capture: :all_but_first)
+        |> Enum.map(&octets/1)
+
+      assert none_saves == 140
+
       for {proof, [full, reference, none, _worst]} <- rows do
-        assert full - reference == 9_633, proof
+        assert full - reference == saved, proof
         assert reference - none == 140, proof
       end
-
-      text = String.replace(spec_md(), ~r/\s+/, " ")
 
       [claims] =
         Regex.run(~r/\*\*Worst:\*\* ([0-9,]+)-octet claims/, text, capture: :all_but_first)
@@ -282,8 +289,8 @@ defmodule Truestamp.Verify.Spec.DatasTest do
 
       # Each bound is the worst item of its mode less its claims.
       assert octets(full) == worst - claims
-      assert octets(reference) == worst - 9_633 - claims
-      assert octets(none) == worst - 9_633 - 140 - claims
+      assert octets(reference) == worst - saved - claims
+      assert octets(none) == worst - saved - 140 - claims
 
       assert octets(staging) == byte_size(marker)
       assert marker == ~s("environment":"staging",)

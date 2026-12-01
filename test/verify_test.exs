@@ -102,7 +102,8 @@ defmodule Truestamp.VerifyTest do
   # source, failed construction_mismatch at SHAPE. A text is only ever added (SPEC.md 7.2).
   describe "a proof issued under the genesis constructions text (section 7.3)" do
     @genesis_text "c0d70826d7501d5089184d1947bad3dcc33c3172269d425f16fc0025ed07df49"
-    @current_text "cc0cc252b89ae7bceb9c8a69b42544b828e4f0171ffe2868641d1e0e09bef377"
+    @drand_text "cc0cc252b89ae7bceb9c8a69b42544b828e4f0171ffe2868641d1e0e09bef377"
+    @current_text "032062aec02be55f4fdf00a6fe9d07c4dbef8dcf472f13981220f85549b159f5"
     @sound Verification.path("vectors/positive/item-genesis-witness.proof.json")
     @sound_trace Verification.path("vectors/positive/item-genesis-witness.trace.json")
 
@@ -112,9 +113,10 @@ defmodule Truestamp.VerifyTest do
           "vectors/negative/sameness-#{mode}_c0d70826-item-genesis-witness.proof.json"
         )
 
-    test "CONSTRUCTIONS_ACCEPTED holds the genesis text and the current one" do
-      assert Constructions.accepted() == [@genesis_text, @current_text]
+    test "CONSTRUCTIONS_ACCEPTED holds the genesis text, the drand text and the current one" do
+      assert Constructions.accepted() == Enum.sort([@genesis_text, @drand_text, @current_text])
       assert Constructions.accepted?(@genesis_text)
+      assert Constructions.accepted?(@drand_text)
       assert Constructions.accepted?(@current_text)
       refute Constructions.accepted?(String.duplicate("0", 64))
     end
