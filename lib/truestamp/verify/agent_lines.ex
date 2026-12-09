@@ -54,7 +54,7 @@ defmodule Truestamp.Verify.AgentLines do
   holds a run of another form; 2 for a fault inside the entry point.
   """
 
-  alias Truestamp.Verify.{Bitcoin, Config, Ed25519, Hash, Instant, JCS, JSON, Keyring, Row, Run}
+  alias Truestamp.Verify.{Bitcoin, Config, Ed25519, Hash, Instant, JSON, Keyring, Row, Run}
   alias Truestamp.Verify.Spec
   alias Truestamp.Verify.Steps.{Configuration, Derive, Input, Shape}
 
@@ -72,7 +72,7 @@ defmodule Truestamp.Verify.AgentLines do
          {:ok, runs} <- read(path) do
       entries = Enum.map(runs, &entry(&1, Path.dirname(path)))
 
-      {0, [JCS.encode(entries), "\n"],
+      {0, [RFC8785.encode_to_iodata!(entries), "\n"],
        "Gave the agent-test lines of the #{length(runs)} runs of #{path}.\n"}
     else
       {:error, message} -> {1, "", [message, "\n", @usage, "\n"]}

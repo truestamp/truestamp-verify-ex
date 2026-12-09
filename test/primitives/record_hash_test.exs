@@ -7,7 +7,7 @@ defmodule Truestamp.Verify.HashTest do
   # and every handover signature those proofs carry.
   use ExUnit.Case, async: true
 
-  alias Truestamp.Verify.{Base64URL, Ed25519, Hash, Instant, JCS, JSON, KeyId}
+  alias Truestamp.Verify.{Base64URL, Ed25519, Hash, Instant, JSON, KeyId}
 
   @root Truestamp.Verify.Test.Verification.root()
 
@@ -63,7 +63,7 @@ defmodule Truestamp.Verify.HashTest do
       {:ok, two} = JSON.decode(loose)
 
       assert Hash.hash(:item_hash, one) == Hash.hash(:item_hash, two)
-      assert Hash.hash_hex(:item_hash, one) == sha256_hex([0x11, JCS.encode(one)])
+      assert Hash.hash_hex(:item_hash, one) == sha256_hex([0x11, RFC8785.encode!(one)])
     end
   end
 

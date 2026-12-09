@@ -7,6 +7,16 @@ SPDX-License-Identifier: Apache-2.0
 
 ## Unreleased
 
+- JCS is the [rfc8785](https://hex.pm/packages/rfc8785) package's, called directly, and
+  `Truestamp.Verify.JCS` is gone. rfc8785 needs Erlang/OTP 29.1 and Elixir 1.20.2 or later,
+  so this library now does too; CI tests those versions beside the ones `.tool-versions`
+  pins, and no longer tests OTP 27 or 28.
+- The reader follows the parsing rules as truestamp-verification now states them. J5
+  refuses a number whose nearest binary64 value is -0, such as `-0`, `-0.0` or `-1e-400`,
+  since JCS writes -0 as `0` (RFC 8785, erratum 7920); it was read as 0. J3 refuses a
+  string, member names included, that holds one of the 66 noncharacters, written as itself
+  or escaped, with the new sub_reason `noncharacter`, since JCS is defined only over I-JSON
+  (RFC 7493), which excludes them; they were accepted, and rfc8785 refuses to write them.
 - CONSTRUCTIONS_ACCEPTED holds a third text, 032062ae, now the current one: its `checks`
   row says a Merkle walk starts from a computed hash and walks with the carried leaf index,
   tree size and path. The drand text, cc0cc252, becomes an earlier text and stays accepted

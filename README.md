@@ -45,8 +45,9 @@ Mix.install([
 ])
 ```
 
-The library needs Elixir 1.19 or later. Its runtime dependencies are
-[truestamp_merkle](https://github.com/truestamp/truestamp-merkle-ex) and
+The library needs Elixir 1.20.2 or later on Erlang/OTP 29.1 or later, the oldest versions
+[rfc8785](https://hex.pm/packages/rfc8785) allows, which writes JCS. Its runtime
+dependencies are rfc8785, [truestamp_merkle](https://github.com/truestamp/truestamp-merkle-ex) and
 [drand-ex](https://github.com/truestamp/drand-ex), whose BLS12-381 check verifies each
 drand round a proof carries. drand-ex is a GitHub dependency with a Rust NIF, built from
 source, so every machine that compiles this library needs Rust 1.85 or later and a C
@@ -200,11 +201,9 @@ task check
 - every test, with coverage that fails under 100%;
 - the docs.
 
-CI runs `task check` on a matrix of Erlang/OTP and Elixir versions: the versions
-`.tool-versions` pins (Elixir 1.20 on OTP 29), Elixir 1.20 on OTP 28 and on OTP 27, and
-Elixir 1.19.3 on OTP 28.1.1, the oldest that `mix.exs` allows. The OTP 27 leg runs every
-test without coverage, since OTP 27's cover cannot recompile some of the BEAM files Elixir
-1.20 writes; the other legs measure it. A second workflow,
+CI runs `task check` on two sets of Erlang/OTP and Elixir versions: the versions
+`.tool-versions` pins (Elixir 1.20 on OTP 29), and Elixir 1.20.2 on OTP 29.1, the oldest
+that `mix.exs` allows. A second workflow,
 `.github/workflows/upstream.yml`, runs the tests every week, and on demand, against the tip
 of truestamp-verification's `main`, so a change to the specification that this library does
 not yet follow shows up within a week.

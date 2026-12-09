@@ -11,7 +11,7 @@ defmodule Truestamp.Verify.AgentLinesTest do
 
   use ExUnit.Case, async: true
 
-  alias Truestamp.Verify.{AgentLines, JCS, JSON}
+  alias Truestamp.Verify.{AgentLines, JSON}
   alias Truestamp.Verify.Test.Verification
 
   @dir Verification.path("agent-test")
@@ -77,7 +77,7 @@ defmodule Truestamp.Verify.AgentLinesTest do
         }
       ]
 
-      File.write!(Path.join(dir, "runs.json"), JCS.encode(runs))
+      File.write!(Path.join(dir, "runs.json"), RFC8785.encode!(runs))
       assert {0, stdout, _stderr} = AgentLines.main([Path.join(dir, "runs.json")])
       {:ok, [a, b, c, d]} = JSON.parse(IO.iodata_to_binary(stdout))
       assert "environment test" in a["lines"]
@@ -114,6 +114,6 @@ defmodule Truestamp.Verify.AgentLinesTest do
 
     document
     |> update_in(["proof", "subject"], &Map.delete(&1, "record"))
-    |> JCS.encode()
+    |> RFC8785.encode!()
   end
 end

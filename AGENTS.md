@@ -22,7 +22,7 @@ Read the section of SPEC.md a module's doc cites before changing the module.
 | `lib/truestamp/verify/chains/` | one module per commitment chain and entropy source, behind the closed registry `Truestamp.Verify.Chains`; the engine has no branch for any chain |
 | `lib/truestamp/verify/online/` | the engine's side of every read: answers, the read memo and its rules, the step-0 frame, multi-source policies |
 | `lib/truestamp/verify/readers/`, `keyring_sources/`, `sources/` | the readers and keyring sources this library ships |
-| `lib/truestamp/verify/{json,jcs,ed25519,...}.ex` | the building blocks: the strict reader, JCS, strict Ed25519, base64url, hashes, the Bitcoin parsers, the schema checker |
+| `lib/truestamp/verify/{json,ed25519,...}.ex` | the building blocks: the strict reader, strict Ed25519, base64url, hashes, the Bitcoin parsers, the schema checker; JCS is the `rfc8785` package's |
 | `priv/spec/` | a byte-for-byte mirror of truestamp-verification's `spec/`; never edit it by hand |
 | `livebooks/` | Livebook notebooks, each installing the library at a pinned commit; `walkthrough.livemd` walks a proof through every check, and the README's **Run in Livebook** button opens it |
 | `test/` | the tests; `test/conformance_test.exs` runs every case of `vectors/cases.json` |

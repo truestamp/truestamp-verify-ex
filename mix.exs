@@ -10,15 +10,15 @@ defmodule Truestamp.Verify.MixProject do
   # The commit of truestamp-verification (SPEC.md, spec/ and vectors/) this library conforms
   # to. `priv/spec/` mirrors that commit's spec/ (scripts/sync_spec.exs), and the tests read
   # its vectors/ through the test-only dependency below.
-  @verification_ref "ee445d5c3be5abad8563e31f5ad16eb4df6948be"
+  @verification_ref "e2088a5a865ff99b95d38b84a216b8811094d579"
 
   def project do
     [
       app: :truestamp_verify,
       version: @version,
-      # 1.19 or later: 1.19.3 on OTP 28.1.1 is the oldest version CI tests, beside the
-      # versions .tool-versions pins.
-      elixir: "~> 1.19",
+      # 1.20.2 or later, on Erlang/OTP 29.1 or later: rfc8785 needs both. CI tests those and
+      # the versions .tool-versions pins.
+      elixir: "~> 1.20 and >= 1.20.2",
       start_permanent: Mix.env() == :prod,
       elixirc_paths: elixirc_paths(Mix.env()),
       deps: deps(),
@@ -75,6 +75,8 @@ defmodule Truestamp.Verify.MixProject do
 
   defp deps do
     [
+      # JCS (RFC 8785), the canonical form every record hash is taken over (SPEC.md 4.1).
+      {:rfc8785, "~> 1.1"},
       # The Merkle tree and inclusion proofs of RFC 9162 section 2.1. Pinned to a full
       # commit id until the library is published to Hex.
       {:truestamp_merkle,
@@ -196,7 +198,6 @@ defmodule Truestamp.Verify.MixProject do
           Truestamp.Verify.JSON,
           Truestamp.Verify.JSON.Binary64,
           Truestamp.Verify.JSON.Pointer,
-          Truestamp.Verify.JCS,
           Truestamp.Verify.CanonicalForm,
           Truestamp.Verify.Base64URL,
           Truestamp.Verify.Ed25519,

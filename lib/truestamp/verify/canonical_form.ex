@@ -10,13 +10,11 @@ defmodule Truestamp.Verify.CanonicalForm do
   empty puts each member or element on a line of its own, one level deeper and followed by
   a comma unless it is the last, and closes on a line of its own at the indentation of the
   line that opens it, while an empty one is `{}` or `[]`; and every name and scalar is
-  written as `Truestamp.Verify.JCS` writes it.
+  written as JCS writes it, with `RFC8785.encode!/1`.
 
   It is for a value within the value profile of section 10.1, as JCS is, and raises where
-  JCS raises.
+  `RFC8785.encode!/1` raises.
   """
-
-  alias Truestamp.Verify.JCS
 
   @doc "`value` in the canonical form of section 9, with its final newline."
   @spec encode(term()) :: binary()
@@ -29,7 +27,7 @@ defmodule Truestamp.Verify.CanonicalForm do
       map
       |> Enum.sort_by(fn {name, _value} -> utf16(name) end)
       |> Enum.map(fn {name, value} ->
-        [indent(level + 1), JCS.encode(name), ": ", form(value, level + 1)]
+        [indent(level + 1), RFC8785.encode!(name), ": ", form(value, level + 1)]
       end)
 
     ["{\n", Enum.intersperse(members, ",\n"), "\n", indent(level), "}"]
@@ -42,11 +40,11 @@ defmodule Truestamp.Verify.CanonicalForm do
     ["[\n", Enum.intersperse(elements, ",\n"), "\n", indent(level), "]"]
   end
 
-  defp form(scalar, _level), do: JCS.encode(scalar)
+  defp form(scalar, _level), do: RFC8785.encode!(scalar)
 
   # JCS orders members by the UTF-16 code units of their names (RFC 8785 section 3.2.3),
   # which comparing their UTF-16BE bytes gives. A name that is not UTF-8 sorts somewhere and
-  # then raises in JCS.encode/1.
+  # then raises in RFC8785.encode!/1.
   defp utf16(name) when is_binary(name),
     do: :unicode.characters_to_binary(name, :utf8, {:utf16, :big})
 

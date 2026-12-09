@@ -9,7 +9,7 @@ defmodule Truestamp.Verify.Test.Signing do
   Truestamp.
   """
 
-  alias Truestamp.Verify.{Base64URL, Hash, JCS, JSON, KeyId}
+  alias Truestamp.Verify.{Base64URL, Hash, JSON, KeyId}
   alias Truestamp.Verify.Steps.Input
   alias Truestamp.Verify.Test.{StrictJSON, Verification}
 
@@ -40,7 +40,7 @@ defmodule Truestamp.Verify.Test.Signing do
     {public, secret} = key_pair(seed)
     signature = :crypto.sign(:eddsa, :none, Hash.hash(:proof_hash, proof), [secret, :ed25519])
 
-    JCS.encode(%{
+    RFC8785.encode!(%{
       "proof" => proof,
       "signature" => %{
         "alg" => Input.alg(),

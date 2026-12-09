@@ -84,22 +84,6 @@ defmodule Truestamp.Verify.Spec.DatasTest do
       assert StrictJSON.decode(~s({"n":1e-400})) == {:ok, %{"n" => 0.0}}
       assert {:ok, _} = StrictJSON.decode(String.duplicate("[", 32) <> String.duplicate("]", 32))
     end
-
-    test "writes JCS for an object of printable ASCII strings, and refuses any other value" do
-      assert StrictJSON.jcs(%{"b" => ~s(x"y), "a" => "\\", "B" => ""}) ==
-               ~S({"B":"","a":"\\","b":"x\"y"})
-
-      assert StrictJSON.jcs(%{}) == "{}"
-
-      for value <- [1, %{}] do
-        assert_raise FunctionClauseError, fn -> StrictJSON.jcs(%{"a" => value}) end
-      end
-
-      for value <- ["caf\u00e9", "a\nb"] do
-        assert_raise ArgumentError, fn -> StrictJSON.jcs(%{"a" => value}) end
-        assert_raise ArgumentError, fn -> StrictJSON.jcs(%{value => "a"}) end
-      end
-    end
   end
 
   describe "every file under spec/" do
@@ -124,7 +108,7 @@ defmodule Truestamp.Verify.Spec.DatasTest do
   # Section 9: a constructions text is its exact JCS bytes, and every other file is indented.
   defp canonical(path, value) do
     if Path.dirname(path) == @constructions_dir,
-      do: StrictJSON.jcs(value),
+      do: RFC8785.encode!(value),
       else: StrictJSON.canonical(value)
   end
 
@@ -373,7 +357,9 @@ defmodule Truestamp.Verify.Spec.DatasTest do
       envelope_names =
         ~r/^\d\. `([a-z_]+)`:/m |> Regex.scan(envelope) |> Enum.map(&List.last/1)
 
-      assert parse_names == ~w(syntax invalid_utf8 lone_surrogate duplicate_name number depth)
+      assert parse_names ==
+               ~w(syntax invalid_utf8 lone_surrogate noncharacter duplicate_name number depth)
+
       assert envelope_names == ~w(document proof signature alg public_key value)
 
       sub_reasons =

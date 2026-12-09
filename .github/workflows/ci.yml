@@ -17,37 +17,25 @@ permissions:
 # .github/workflows/upstream.yml runs them against its main as well.
 jobs:
   test:
-    # The Elixir 1.19.3 leg names itself, since it shares OTP 28 with a 1.20.1 leg.
+    # The oldest leg names itself, since it shares OTP 29 with the .tool-versions leg.
     name: ${{ matrix.name || format('task check (OTP {0})', matrix.otp) }}
     # Pinned: mise finds prebuilt Erlang for Ubuntu 20.04, 22.04 and 24.04, and ubuntu-latest
     # moves to a release it does not map.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
 
-    # Every gate on each leg, as truestamp-merkle-ex runs its own: the versions pinned in
-    # .tool-versions (Elixir 1.20.1 on OTP 29); Elixir 1.20.1 built for each earlier OTP that
-    # Elixir 1.20 supports (28 and 27); and Elixir 1.19.3 on OTP 28.1.1, since mix.exs allows
-    # Elixir 1.19 or later and 1.19.3 is the oldest version CI tests. Each pinned Erlang and
-    # Elixir is prebuilt on builds.hex.pm for Ubuntu 24.04.
+    # Every gate on each leg: the versions pinned in .tool-versions, and Elixir 1.20.2 on
+    # OTP 29.1, the oldest versions mix.exs allows, since rfc8785, which writes JCS, needs
+    # them. Each pinned Erlang and Elixir is prebuilt on builds.hex.pm for Ubuntu 24.04.
     strategy:
       fail-fast: false
       matrix:
         include:
           - otp: "29"
-          - otp: "28"
-            erlang: 28.5.0.7
-            elixir: 1.20.1-otp-28
-          - otp: "27"
-            erlang: 27.3.4.18
-            elixir: 1.20.1-otp-27
-            # OTP 27's cover cannot recompile some BEAM files Elixir 1.20 writes ("variable
-            # unsafe in case"), so this leg runs every test without coverage; the other legs
-            # measure the same code's.
-            test_cover: "false"
-          - otp: "28"
-            erlang: 28.1.1
-            elixir: 1.19.3-otp-28
-            name: task check (OTP 28, Elixir 1.19.3)
+          - otp: "29"
+            erlang: "29.1"
+            elixir: 1.20.2-otp-29
+            name: task check (OTP 29.1, Elixir 1.20.2)
 
     env:
       # Prebuilt Erlang only (builds.hex.pm): mise fails rather than compile from source.
@@ -83,7 +71,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: Check the OTP release
-        # On a pinned leg, the exact Erlang and Elixir too, so the two OTP 28 legs cannot
+        # On a pinned leg, the exact Erlang and Elixir too, so the two OTP 29 legs cannot
         # pass on each other's tools.
         run: |
           otp=$(erl -noshell -eval 'io:format("~s", [erlang:system_info(otp_release)]), halt().')
@@ -127,6 +115,4 @@ jobs:
         # Formatting and house style, the spec mirror, a compile with warnings as errors,
         # credo, dialyzer (its PLTs are in the cached _build), no unused dependency, every
         # test with coverage of 100%, and the docs.
-        env:
-          TEST_COVER: ${{ matrix.test_cover || 'true' }}
         run: task check

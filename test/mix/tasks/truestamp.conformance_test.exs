@@ -14,7 +14,7 @@ defmodule Mix.Tasks.Truestamp.ConformanceTest do
   use ExUnit.Case, async: false
 
   alias Mix.Tasks.Truestamp.Conformance, as: ConformanceTask
-  alias Truestamp.Verify.{Conformance, JCS, JSON}
+  alias Truestamp.Verify.{Conformance, JSON}
   alias Truestamp.Verify.Test.{Cases, TaskRun, Verification}
 
   @cases Verification.path("vectors/cases.json")
@@ -27,7 +27,7 @@ defmodule Mix.Tasks.Truestamp.ConformanceTest do
     kase = Enum.find(Cases.all(), &(not Conformance.online?(&1)))
     kase = put_in(%{kase | "proof" => "missing.proof.json"}, ["config", "keyring"], "none")
     path = Path.join(dir, "cases.json")
-    File.write!(path, JCS.encode([kase]))
+    File.write!(path, RFC8785.encode!([kase]))
     {path, Path.join(dir, "missing.proof.json")}
   end
 
@@ -75,6 +75,6 @@ defmodule Mix.Tasks.Truestamp.ConformanceTest do
     assert {:ok, document} = JSON.parse(String.trim_trailing(stdout, "\n"))
     {0, expected, _stderr} = Conformance.main([@cases])
     assert stdout == IO.iodata_to_binary(expected)
-    assert JCS.encode(document) <> "\n" == stdout
+    assert RFC8785.encode!(document) <> "\n" == stdout
   end
 end

@@ -6,7 +6,7 @@ defmodule Truestamp.Verify.Readers.ReplayTest do
 
   use ExUnit.Case, async: true
 
-  alias Truestamp.Verify.{Conformance, JCS, JSON}
+  alias Truestamp.Verify.{Conformance, JSON}
   alias Truestamp.Verify.Readers.Replay
   alias Truestamp.Verify.Test.Verification
 
@@ -39,7 +39,7 @@ defmodule Truestamp.Verify.Readers.ReplayTest do
 
     File.write!(
       path,
-      JCS.encode(%{
+      RFC8785.encode!(%{
         "reads" => [
           %{"read" => read, "answer" => found.(1)},
           %{"read" => read, "answer" => found.(2)}
@@ -65,7 +65,7 @@ defmodule Truestamp.Verify.Readers.ReplayTest do
       %{"read" => read, "answer" => found.(4), "source" => "c"}
     ]
 
-    File.write!(path, JCS.encode(%{"reads" => records}))
+    File.write!(path, RFC8785.encode!(%{"reads" => records}))
 
     # "c" has an answer but no identity read in the file, so it is no source; "b"'s identity
     # read is held, though it is unreachable.
@@ -248,7 +248,7 @@ defmodule Truestamp.Verify.Readers.ReplayTest do
       assert Enum.any?(records, &(&1["source"] == "replay"))
 
       id = Enum.join([kase["id"], chain, network, name], "-")
-      File.write!(Path.join(dir, id <> ".json"), JCS.encode(%{"reads" => records}))
+      File.write!(Path.join(dir, id <> ".json"), RFC8785.encode!(%{"reads" => records}))
 
       kase
       |> Map.put("id", id)

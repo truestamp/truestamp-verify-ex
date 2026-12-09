@@ -167,7 +167,7 @@ defmodule Truestamp.Verify.CompiledConstantsTest do
     test "sub_reasons, compiled from the file, are SPEC.md's for malformed_json and invalid_envelope, and none else" do
       parse_names =
         ~r/`([a-z_0-9]+)`/
-        |> Regex.scan(section("- J2 to J6 are step PARSE.", "  (J6)"))
+        |> Regex.scan(section("- J2 to J6 are step PARSE.", "- Every binary64 value"))
         |> Enum.map(fn [_name, name] -> String.to_atom(name) end)
         |> Enum.reject(&(&1 == :malformed_json or &1 == :sub_reason))
 

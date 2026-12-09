@@ -14,7 +14,7 @@ defmodule Mix.Tasks.Truestamp.AgentLinesTest do
   use ExUnit.Case, async: false
 
   alias Mix.Tasks.Truestamp.AgentLines, as: AgentLinesTask
-  alias Truestamp.Verify.{AgentLines, JCS, JSON}
+  alias Truestamp.Verify.{AgentLines, JSON}
   alias Truestamp.Verify.Test.{TaskRun, Verification}
 
   # A runs file of the sound item under the test keyring, beside copies of both.
@@ -30,7 +30,7 @@ defmodule Mix.Tasks.Truestamp.AgentLinesTest do
     }
 
     path = Path.join(dir, "runs.json")
-    File.write!(path, JCS.encode([run]))
+    File.write!(path, RFC8785.encode!([run]))
     path
   end
 
@@ -76,6 +76,6 @@ defmodule Mix.Tasks.Truestamp.AgentLinesTest do
     assert {:ok, document} = JSON.parse(String.trim_trailing(stdout, "\n"))
     {0, expected, _stderr} = AgentLines.main([runs])
     assert stdout == IO.iodata_to_binary(expected)
-    assert JCS.encode(document) <> "\n" == stdout
+    assert RFC8785.encode!(document) <> "\n" == stdout
   end
 end

@@ -6,7 +6,7 @@ defmodule Truestamp.Verify.JSONTest do
   # each limit tested at its value and one past it, then the parse vectors of cases.json.
   use ExUnit.Case, async: true
 
-  alias Truestamp.Verify.{JCS, JSON, ReasonCodes}
+  alias Truestamp.Verify.{JSON, ReasonCodes}
   alias Truestamp.Verify.Test.{CrashInputs, StrictJSON}
 
   @root Truestamp.Verify.Test.Verification.root()
@@ -15,6 +15,7 @@ defmodule Truestamp.Verify.JSONTest do
 
   defp parse(text), do: JSON.parse(text)
   defp refused(text), do: elem(JSON.parse(text), 1)
+  defp hex4(unit), do: unit |> Integer.to_string(16) |> String.pad_leading(4, "0")
 
   defp nested(depth, open, close, inner \\ ""),
     do: String.duplicate(open, depth) <> inner <> String.duplicate(close, depth)
@@ -144,7 +145,6 @@ defmodule Truestamp.Verify.JSONTest do
     test "reads every number form of RFC 8259's grammar" do
       for {text, value} <- [
             {"0", 0},
-            {"-0", 0},
             {"10", 10},
             {"-10", -10},
             {"1.25", 1.25},
@@ -194,7 +194,7 @@ defmodule Truestamp.Verify.JSONTest do
     end
   end
 
-  describe "J3, valid UTF-8 and no escaped lone surrogate" do
+  describe "J3, valid UTF-8, no escaped lone surrogate and no noncharacter" do
     test "refuses bytes that are not UTF-8, inside or outside a string" do
       for bytes <- [
             <<0xFF>>,
@@ -214,9 +214,37 @@ defmodule Truestamp.Verify.JSONTest do
       end
     end
 
-    test "takes every scalar value written raw, the noncharacters among them" do
-      text = ~s(") <> <<0xEF, 0xBF, 0xBE, 0xF4, 0x8F, 0xBF, 0xBF, 0xEE, 0x80, 0x80>> <> ~s(")
-      assert parse(text) === {:ok, "\u{FFFE}\u{10FFFF}\u{E000}"}
+    test "takes every scalar value but a noncharacter, written raw or escaped" do
+      text = ~s(") <> <<0xF4, 0x8F, 0xBF, 0xBD, 0xEE, 0x80, 0x80>> <> "\u{FDCF}\u{FDF0}\u{FFFD}\""
+      assert parse(text) === {:ok, "\u{10FFFD}\u{E000}\u{FDCF}\u{FDF0}\u{FFFD}"}
+      assert parse(~s("\\ufdcf\\ufdf0\\ud83f\\udffd")) === {:ok, "\u{FDCF}\u{FDF0}\u{1FFFD}"}
+    end
+
+    test "refuses each of the 66 noncharacters, raw or escaped, in a value or a name" do
+      noncharacters =
+        Enum.to_list(0xFDD0..0xFDEF) ++
+          for(plane <- 0..16, low <- [0xFFFE, 0xFFFF], do: plane * 0x10000 + low)
+
+      assert length(noncharacters) == 66
+
+      for c <- noncharacters do
+        escaped =
+          if c < 0x10000 do
+            "\\u" <> hex4(c)
+          else
+            v = c - 0x10000
+
+            "\\u" <>
+              hex4(0xD800 + Bitwise.bsr(v, 10)) <> "\\u" <> hex4(0xDC00 + Bitwise.band(v, 0x3FF))
+          end
+
+        for body <- [<<c::utf8>>, escaped, "a" <> <<c::utf8>> <> "b"] do
+          assert refused(~s(") <> body <> ~s(")) == {:malformed_json, :noncharacter}, inspect(c)
+
+          assert refused(~s({") <> body <> ~s(":1})) == {:malformed_json, :noncharacter},
+                 inspect(c)
+        end
+      end
     end
 
     test "refuses an escaped surrogate that is not half of an escaped pair" do
@@ -242,7 +270,8 @@ defmodule Truestamp.Verify.JSONTest do
       assert parse(~s("\\ud83d\\ude00")) === {:ok, "\u{1F600}"}
       assert parse(~s("\\uD83D\\uDE00")) === {:ok, "\u{1F600}"}
       assert parse(~s("\\ud800\\udc00")) === {:ok, "\u{10000}"}
-      assert parse(~s("\\udbff\\udfff")) === {:ok, "\u{10FFFF}"}
+      assert parse(~s("\\udbff\\udc00")) === {:ok, "\u{10FC00}"}
+      assert parse(~s("\\udbfe\\udfff")) === {:ok, "\u{10FBFF}"}
       assert parse(~s("\\ud7ff\\ue000")) === {:ok, "\u{D7FF}\u{E000}"}
     end
   end
@@ -291,9 +320,9 @@ defmodule Truestamp.Verify.JSONTest do
       assert parse("[1.0,1e0,10e-1,0.1e1]") === {:ok, [1, 1, 1, 1]}
     end
 
-    test "reads 0, -0, -0.0, 0e5, 1.0 and 1e0 as the integers 0, 0, 0, 0, 1 and 1" do
-      assert {:ok, [0, 0, 0, 0, 1, 1] = values} = parse("[0,-0,-0.0,0e5,1.0,1e0]")
-      assert values === [0, 0, 0, 0, 1, 1]
+    test "reads 0, 0.0, 0e5, 1.0 and 1e0 as the integers 0, 0, 0, 1 and 1" do
+      assert {:ok, [0, 0, 0, 1, 1] = values} = parse("[0,0.0,0e5,1.0,1e0]")
+      assert values === [0, 0, 0, 1, 1]
       assert Enum.all?(values, &is_integer/1)
     end
 
@@ -353,10 +382,27 @@ defmodule Truestamp.Verify.JSONTest do
       assert parse("[1.7976931348623157e308]") === {:ok, [float("1.7976931348623157e308")]}
     end
 
-    test "reads -0 and an underflow as the integer 0" do
-      for text <- ["-0", "-0.0", "-0e5", "0e-400", "1e-400", "-1e-400", "2.4703282292062327e-324"] do
+    test "reads an underflow as the integer 0, and refuses one whose nearest value is -0" do
+      for text <- ["0e-400", "1e-400", "2.4703282292062327e-324"] do
         assert parse("[" <> text <> "]") === {:ok, [0]}, text
       end
+
+      # JCS writes -0 as 0, so RFC 8785's erratum 7920 has a parser refuse it.
+      for text <- [
+            "-0",
+            "-0.0",
+            "-0e5",
+            "-0E-5",
+            "-0e-400",
+            "-1e-400",
+            "-2.4703282292062327e-324"
+          ] do
+        assert refused("[" <> text <> "]") == {:malformed_json, :number}, text
+        assert refused(~s({"a":) <> text <> "}") == {:malformed_json, :number}, text
+      end
+
+      assert parse("[-5e-324]") === {:ok, [-5.0e-324]}
+      assert parse("[-2.4703282292062328e-324]") === {:ok, [-5.0e-324]}
 
       # The smallest subnormal is a value, not an underflow.
       assert parse("[4.9406564584124654e-324]") === {:ok, [5.0e-324]}
@@ -433,7 +479,7 @@ defmodule Truestamp.Verify.JSONTest do
       cases =
         Enum.filter(@cases, &(&1["expected"]["code"] in ["input_too_large", "malformed_json"]))
 
-      assert length(cases) == 16
+      assert length(cases) == 22
 
       for %{"expected" => expected, "id" => id, "proof" => proof} <- cases do
         path = Path.join(@root, "vectors/" <> proof)
@@ -455,6 +501,7 @@ defmodule Truestamp.Verify.JSONTest do
                  :syntax,
                  :invalid_utf8,
                  :lone_surrogate,
+                 :noncharacter,
                  :duplicate_name,
                  :number,
                  :depth
@@ -465,8 +512,10 @@ defmodule Truestamp.Verify.JSONTest do
             "\uFEFF1",
             <<0xFF>>,
             ~s("\\ud800"),
+            ~s("\\ufffe"),
             ~s({"a":1,"a":1}),
             "1e400",
+            "-0",
             "[[[[" <> nested(40, "[", "]")
           ] do
         {:error, {:malformed_json, sub}} = parse(text)
@@ -506,7 +555,7 @@ defmodule Truestamp.Verify.JSONTest do
       for path <- Path.wildcard(Path.join(@root, "vectors/positive/*.proof.json")) do
         bytes = File.read!(path)
         {:ok, value} = JSON.decode(bytes)
-        assert JCS.encode(value) == bytes, path
+        assert RFC8785.encode!(value) == bytes, path
 
         # Pretty, CRLF line ends, every name written as \u escapes.
         {:ok, again} = value |> pretty(0) |> IO.iodata_to_binary() |> JSON.decode()
@@ -521,7 +570,7 @@ defmodule Truestamp.Verify.JSONTest do
         assert {:ok, theirs} = StrictJSON.decode(bytes)
         # The test reader keeps an integral float such as 1.0 as a float, which JCS writes
         # as it writes the integer, so the two readers are compared through JCS.
-        assert JCS.encode(ours) == JCS.encode(theirs), path
+        assert RFC8785.encode!(ours) == RFC8785.encode!(theirs), path
       end
     end
   end
@@ -541,7 +590,7 @@ defmodule Truestamp.Verify.JSONTest do
     do: ["[ ", Enum.map_intersperse(list, " , ", &pretty(&1, level + 1)), " ]"]
 
   defp pretty(integer, _level) when is_integer(integer), do: "#{integer}.0e0"
-  defp pretty(scalar, _level), do: JCS.encode(scalar)
+  defp pretty(scalar, _level), do: RFC8785.encode!(scalar)
 
   defp indent(level), do: String.duplicate("\t", level)
 

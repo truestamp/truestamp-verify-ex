@@ -24,18 +24,18 @@ defmodule Truestamp.Verify.ConformanceTest do
 
   test "the cases file holds cases" do
     {:ok, cases} = Conformance.cases(Path.join(@vectors, "cases.json"))
-    assert length(cases) >= 580
+    assert length(cases) >= 586
   end
 
   # Pinned: a run against truestamp-verification's main (.github/workflows/upstream.yml)
   # reads another commit, whose cases may number more, and leaves this test out.
   @tag :pinned
-  test "the pinned commit's cases: 580, of them 485 offline and 95 online" do
+  test "the pinned commit's cases: 586, of them 491 offline and 95 online" do
     {:ok, cases} = Conformance.cases(Path.join(@vectors, "cases.json"))
-    assert length(cases) == 580
+    assert length(cases) == 586
     assert Enum.count(cases, &Conformance.online?/1) == 95
-    assert Enum.count(cases, &(not Conformance.online?(&1))) == 485
-    assert length(Enum.uniq_by(cases, & &1["id"])) == 580
+    assert Enum.count(cases, &(not Conformance.online?(&1))) == 491
+    assert length(Enum.uniq_by(cases, & &1["id"])) == 586
   end
 
   # Pinned, as above. SPEC.md 13.3: the offline sameness cases of each earlier text, carried

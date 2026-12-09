@@ -27,7 +27,7 @@ defmodule Truestamp.Verify.Report do
   a member or a row of a report.
   """
 
-  alias Truestamp.Verify.{CanonicalForm, Edge, JCS, Row, Run, Spec, TraceRow, TrustRoot}
+  alias Truestamp.Verify.{CanonicalForm, Edge, Row, Run, Spec, TraceRow, TrustRoot}
   alias Truestamp.Verify.Steps.Verdict
 
   @type label :: Verdict.label()
@@ -136,7 +136,7 @@ defmodule Truestamp.Verify.Report do
 
   @doc "The report written with JCS, and a final line feed."
   @spec to_json(t()) :: binary()
-  def to_json(%__MODULE__{} = report), do: JCS.encode(to_map(report)) <> "\n"
+  def to_json(%__MODULE__{} = report), do: RFC8785.encode!(to_map(report)) <> "\n"
 
   @doc """
   The trace written in the canonical form of section 9, the form of

@@ -9,7 +9,7 @@ defmodule Truestamp.Verify.ConformanceModuleTest do
 
   use ExUnit.Case, async: true
 
-  alias Truestamp.Verify.{Conformance, Fault, JCS, JSON, ReadError}
+  alias Truestamp.Verify.{Conformance, Fault, JSON, ReadError}
   alias Truestamp.Verify.Readers.Replay
   alias Truestamp.Verify.Test.{Cases, Verification}
 
@@ -285,7 +285,7 @@ defmodule Truestamp.Verify.ConformanceModuleTest do
       end
 
       cases = Path.join(dir, "cases.json")
-      File.write!(cases, JCS.encode(chosen))
+      File.write!(cases, RFC8785.encode!(chosen))
 
       kept = Enum.reject(chosen, &Conformance.online?/1)
       expected = Conformance.document(kept, @vectors)

@@ -14,10 +14,10 @@ defmodule Truestamp.Verify.Test.StrictJSON do
   more than 600 digits. Everything else here is this module's own, so the tests still
   compare two readers of the syntax, J4 and J6, while both read a number's value alike.
 
-  One sign is lost on the way: OTP's tokenizer hands `-0e5` to the float decoder as
-  `0.0e5`, so a zero written as `-0` followed directly by an exponent reads as `0.0` here,
-  not `-0.0`. JCS writes both as `0`, and the verifier's `Parser` reads `-0` as the integer
-  0, so no test that compares through either sees it.
+  It makes neither J3's refusal of a noncharacter nor J5's of -0, and the tests that compare
+  the two readers give it no text that breaks either. It could not make the second: OTP's
+  tokenizer hands `-0e5` to the float decoder as `0.0e5`, so a zero written as `-0` followed
+  directly by an exponent reads as `0.0` here.
   """
 
   alias Truestamp.Verify.JSON.Binary64
@@ -150,27 +150,4 @@ defmodule Truestamp.Verify.Test.StrictJSON do
   defp pretty(scalar, _level), do: JSON.encode!(scalar)
 
   defp indent(level), do: String.duplicate("  ", level)
-
-  @doc """
-  The JCS (RFC 8785) bytes of an object whose names and values are all printable ASCII
-  strings, as a constructions text's are: members sorted, no whitespace. For such strings,
-  sorting by bytes is JCS's sort by UTF-16 code units, and `JSON.encode!/1` escapes exactly
-  what JCS escapes, `"` and `\\`. Any other value raises rather than meet the number
-  formatting and escaping JCS gives it.
-  """
-  @spec jcs(%{optional(String.t()) => String.t()}) :: binary()
-  def jcs(object) when is_map(object) do
-    members =
-      object
-      |> Enum.sort_by(fn {name, _value} -> name end)
-      |> Enum.map(fn {name, value} -> [ascii_string(name), ":", ascii_string(value)] end)
-
-    IO.iodata_to_binary(["{", Enum.intersperse(members, ","), "}"])
-  end
-
-  defp ascii_string(string) when is_binary(string) do
-    if string =~ ~r/\A[\x20-\x7e]*\z/,
-      do: JSON.encode!(string),
-      else: raise(ArgumentError, "not a printable ASCII string: #{inspect(string)}")
-  end
 end

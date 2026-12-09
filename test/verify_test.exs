@@ -11,7 +11,7 @@ defmodule Truestamp.VerifyTest do
   use ExUnit.Case, async: true
 
   alias Truestamp.Verify
-  alias Truestamp.Verify.{Config, Edge, Fault, JCS, Keyring, ReadError, Rejection, Report, Row}
+  alias Truestamp.Verify.{Config, Edge, Fault, Keyring, ReadError, Rejection, Report, Row}
   alias Truestamp.Verify.KeyringSources
   alias Truestamp.Verify.Readers.Replay
   alias Truestamp.Verify.Spec.Constructions
@@ -125,7 +125,7 @@ defmodule Truestamp.VerifyTest do
       path = genesis_proof("text")
       text = File.read!(path) |> JSON.decode!() |> get_in(["proof", "constructions"])
 
-      assert :sha256 |> :crypto.hash(JCS.encode(text)) |> Base.encode16(case: :lower) ==
+      assert :sha256 |> :crypto.hash(RFC8785.encode!(text)) |> Base.encode16(case: :lower) ==
                @genesis_text
 
       assert {:ok, report} = Verify.verify_file(path, vector_options())
@@ -254,7 +254,7 @@ defmodule Truestamp.VerifyTest do
       {:ok, document} = StrictJSON.decode(signed)
       carrying = put_in(document, ["signature", "public_key"], @production_key)
 
-      {:ok, report} = Verify.verify(JCS.encode(carrying))
+      {:ok, report} = Verify.verify(RFC8785.encode!(carrying))
       assert report.environment == :prod
       assert report.trust_root.kind == :compiled_pin
       assert report.trust_root.digest == Keyring.digest(Keyring.compiled_pin())
@@ -268,7 +268,7 @@ defmodule Truestamp.VerifyTest do
 
     test "a supplied keyring holding only the staging key is a configuration_error" do
       bytes =
-        JCS.encode(%{
+        RFC8785.encode!(%{
           "keys" => [
             %{
               "active" => true,

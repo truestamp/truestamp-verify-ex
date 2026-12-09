@@ -13,7 +13,7 @@ defmodule Mix.Tasks.Truestamp.VerifyTest do
   use ExUnit.Case, async: false
 
   alias Mix.Tasks.Truestamp.Verify
-  alias Truestamp.Verify.{CLI, JCS, JSON}
+  alias Truestamp.Verify.{CLI, JSON}
   alias Truestamp.Verify.Test.{TaskRun, Verification}
 
   @item Verification.path("vectors/positive/item.proof.json")
@@ -103,7 +103,7 @@ defmodule Mix.Tasks.Truestamp.VerifyTest do
     assert exit_status == 6, stderr
     assert String.ends_with?(stdout, "}\n") and length(String.split(stdout, "\n")) == 2, stdout
     assert {:ok, report} = JSON.parse(String.trim_trailing(stdout, "\n")), stdout
-    assert JCS.encode(report) <> "\n" == stdout
+    assert RFC8785.encode!(report) <> "\n" == stdout
     assert report["label"] == "supplied-keyring"
     assert report["trust_root"]["location"] == keyring
   end

@@ -49,7 +49,6 @@ defmodule Truestamp.Verify.CLI do
     ExitCode,
     Fault,
     ItemCode,
-    JCS,
     ReadError,
     Rejection,
     Report,
@@ -246,7 +245,7 @@ defmodule Truestamp.Verify.CLI do
       )
 
   def outcome({:error, %Rejection{} = rejection} = result, trace) do
-    output = JCS.encode(Rejection.to_map(rejection)) <> "\n"
+    output = RFC8785.encode!(Rejection.to_map(rejection)) <> "\n"
     write_trace(trace, "[]\n", {ExitCode.of(result), output, rejected(rejection)})
   end
 

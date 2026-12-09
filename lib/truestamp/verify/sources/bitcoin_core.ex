@@ -34,7 +34,6 @@ if Code.ensure_loaded?(Req) do
 
     @behaviour Truestamp.Verify.Source
 
-    alias Truestamp.Verify.JCS
     alias Truestamp.Verify.Sources.HTTP
 
     # Bitcoin Core's RPC error codes for a height out of range and a block not found.
@@ -103,7 +102,8 @@ if Code.ensure_loaded?(Req) do
 
     # One JSON-RPC call: its result, not found for the codes above, or the error.
     defp call(options, method, params) do
-      body = JCS.encode(%{"id" => "truestamp-verify", "method" => method, "params" => params})
+      body =
+        RFC8785.encode!(%{"id" => "truestamp-verify", "method" => method, "params" => params})
 
       # Bitcoin Core answers an RPC error with HTTP 404 or 500 and a JSON body that names it,
       # so those bodies are read as the RPC's answer.

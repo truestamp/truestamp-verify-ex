@@ -14,20 +14,23 @@ defmodule Truestamp.Verify.JSON do
   JSON value, so two files that differ only in formatting parse to equal terms:
 
   - an object is a map from its member names to their values, and an array is a list;
-  - a string is a UTF-8 binary of Unicode scalar values, with every escape resolved;
+  - a string is a UTF-8 binary of Unicode scalar values, none of them a noncharacter (J3),
+    with every escape resolved;
   - `true`, `false` and `null` are `true`, `false` and `nil`;
   - a number is its nearest binary64 value (J5). That value is an integer exactly when it is
     integral and its magnitude is at most MAX_INTEGER, so `1`, `1.0` and `1e0` all parse to
-    `1`, and `-0` parses to `0`. Every other number is a float: one with a fraction, or an
-    integral one of magnitude at least 10^21, which J5 lets through. The nearest value is
-    `Truestamp.Verify.JSON.Binary64`'s, exact however long the spelling.
+    `1`, and `1e-400` parses to `0`. A number whose nearest value is -0, such as `-0` or
+    `-1e-400`, is refused, since JCS writes -0 as `0` (RFC 8785, erratum 7920). Every other
+    number is a float: one with a fraction, or an integral one of magnitude at least 10^21,
+    which J5 lets through. The nearest value is `Truestamp.Verify.JSON.Binary64`'s, exact
+    however long the spelling.
 
   The limits MAX_READ_OCTETS, MAX_DEPTH and MAX_INTEGER are literals here, not read from
   `spec/constants.json`, because `Truestamp.Verify.Spec.Constants` reads that file with this
   module at compile time. A test holds these literals equal to that file.
   """
 
-  import Bitwise, only: [<<<: 2]
+  import Bitwise, only: [<<<: 2, &&&: 2]
 
   alias Truestamp.Verify.JSON.Binary64
 
@@ -50,7 +53,13 @@ defmodule Truestamp.Verify.JSON do
 
   @typedoc "The `sub_reason` of `malformed_json`, naming the rule a file breaks (section 10.1)."
   @type sub_reason ::
-          :syntax | :invalid_utf8 | :lone_surrogate | :duplicate_name | :number | :depth
+          :syntax
+          | :invalid_utf8
+          | :lone_surrogate
+          | :noncharacter
+          | :duplicate_name
+          | :number
+          | :depth
 
   @doc "MAX_READ_OCTETS, the J1 limit."
   @spec max_read_octets() :: pos_integer()
@@ -195,9 +204,14 @@ defmodule Truestamp.Verify.JSON do
   end
 
   # Strings. The text is already known to be valid UTF-8, so every byte at or above 0x80 is
-  # part of a well-formed sequence and is copied as it is.
+  # part of a well-formed sequence and is copied as it is. J3 refuses a string, member names
+  # included, that holds a noncharacter, written as itself or escaped, so it judges the string
+  # once every escape is resolved.
 
-  defp parse_string(<<?", rest::binary>>, acc), do: {acc, rest}
+  defp parse_string(<<?", rest::binary>>, acc) do
+    if noncharacter?(acc), do: fail(:noncharacter), else: {acc, rest}
+  end
+
   defp parse_string(<<?\\, rest::binary>>, acc), do: parse_escape(rest, acc)
   defp parse_string(<<c, _rest::binary>>, _acc) when c < 0x20, do: fail(:syntax)
   defp parse_string(<<c, rest::binary>>, acc), do: parse_string(rest, <<acc::binary, c>>)
@@ -243,6 +257,13 @@ defmodule Truestamp.Verify.JSON do
 
   defp parse_low_surrogate(_high, _bytes, _acc), do: fail(:lone_surrogate)
 
+  # The 66 noncharacters: U+FDD0 to U+FDEF, and the last two code points of each plane.
+  defguardp is_noncharacter(c) when c in 0xFDD0..0xFDEF or (c &&& 0xFFFE) == 0xFFFE
+
+  defp noncharacter?(<<c::utf8, _rest::binary>>) when is_noncharacter(c), do: true
+  defp noncharacter?(<<_c::utf8, rest::binary>>), do: noncharacter?(rest)
+  defp noncharacter?(<<>>), do: false
+
   defguardp is_hex(c) when c in ?0..?9 or c in ?a..?f or c in ?A..?F
 
   defp hex4(<<a, b, c, d, rest::binary>>)
@@ -272,7 +293,9 @@ defmodule Truestamp.Verify.JSON do
     at + exponent_length(binary_part(bytes, at, byte_size(bytes) - at))
   end
 
-  # `0`, or a digit from 1 to 9 followed by any digits.
+  # `0`, or a digit from 1 to 9 followed by any digits. A digit after a leading `0` is no
+  # number at all, so it is a syntax error before the `-0` of `-01` could be judged by J5.
+  defp integer_length(<<?0, c, _::binary>>) when c in ?0..?9, do: fail(:syntax)
   defp integer_length(<<?0, _::binary>>), do: 1
   defp integer_length(<<c, rest::binary>>) when c in ?1..?9, do: 1 + digits_length(rest)
   defp integer_length(_bytes), do: fail(:syntax)
@@ -306,6 +329,7 @@ defmodule Truestamp.Verify.JSON do
     integral? = Float.floor(float) == float
 
     cond do
+      float === -0.0 -> fail(:number)
       integral? and abs(float) <= @max_integer -> trunc(float)
       integral? and abs(float) < @integer_ceiling -> fail(:number)
       true -> float

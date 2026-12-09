@@ -90,7 +90,7 @@ defmodule Truestamp.Verify.Spec.ConstructionsTest do
       {section, text} = section_7_3()
       {digest, rows, octets} = current(section)
 
-      jcs = StrictJSON.jcs(text)
+      jcs = RFC8785.encode!(text)
       assert sha256_hex(jcs) == digest
       assert map_size(text) == rows
       assert byte_size(jcs) == octets
@@ -105,7 +105,7 @@ defmodule Truestamp.Verify.Spec.ConstructionsTest do
       for {digest, rows, octets} <- earlier do
         bytes = File.read!(file(digest))
         text = read_json(file(digest))
-        assert StrictJSON.jcs(text) == bytes, digest
+        assert RFC8785.encode!(text) == bytes, digest
         assert map_size(text) == rows, digest
         assert byte_size(bytes) == octets, digest
       end
@@ -147,7 +147,7 @@ defmodule Truestamp.Verify.Spec.ConstructionsTest do
       url = JSON.encode!(String.replace(template, "<d>", digest))
 
       # In JCS(proof) the member is "constructions":VALUE, with one comma beside it.
-      assert byte_size(StrictJSON.jcs(text)) - byte_size(url) == reference
+      assert byte_size(RFC8785.encode!(text)) - byte_size(url) == reference
       assert byte_size(~s("constructions":) <> url <> ",") == none
     end
   end

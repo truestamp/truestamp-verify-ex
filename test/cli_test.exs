@@ -28,7 +28,6 @@ defmodule Truestamp.Verify.CLITest do
     ExitCode,
     Hash,
     ItemCode,
-    JCS,
     JSON,
     Online,
     Report
@@ -384,7 +383,7 @@ defmodule Truestamp.Verify.CLITest do
       {6, traced, _stderr} = main(argv ++ ["--trace", trace])
 
       report = document(plain)
-      assert plain == JCS.encode(report) <> "\n"
+      assert plain == RFC8785.encode!(report) <> "\n"
       assert traced == plain
       assert report |> Map.keys() |> Enum.sort() == @report_members
 

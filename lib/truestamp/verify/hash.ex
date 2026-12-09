@@ -9,7 +9,7 @@ defmodule Truestamp.Verify.Hash do
 
   where `p` is the one byte the registry (section 4.3, `Truestamp.Verify.Spec.Prefixes`)
   assigns to R's kind, and R is a JSON object within the value profile of section 10.1,
-  hashed exactly as carried.
+  hashed exactly as carried. JCS is the `rfc8785` package's.
 
   The kinds under the rule are those the registry hashes as JCS of a value. The Merkle leaf
   and node (0x00, 0x01), the key id (0x60) and the prerotation commitment (0x61) are outside
@@ -17,7 +17,7 @@ defmodule Truestamp.Verify.Hash do
   `Truestamp.Verify.KeyId` computes the key id.
   """
 
-  alias Truestamp.Verify.{JCS, JSON}
+  alias Truestamp.Verify.JSON
   alias Truestamp.Verify.Spec.Prefixes
 
   # SPEC.md 4.1, "Outside the rule".
@@ -38,7 +38,7 @@ defmodule Truestamp.Verify.Hash do
   @doc "H(p, R): the 32 octets of SHA-256(p || JCS(record)), with p the byte of `kind`."
   @spec hash(kind(), %{optional(String.t()) => JSON.value()}) :: <<_::256>>
   def hash(kind, record) when kind in @kinds and is_map(record) and not is_struct(record),
-    do: :crypto.hash(:sha256, [Prefixes.byte(kind), JCS.encode(record)])
+    do: :crypto.hash(:sha256, [Prefixes.byte(kind), RFC8785.encode_to_iodata!(record)])
 
   @doc "H(p, R) as 64 lowercase hex characters, the HEX64 a proof carries."
   @spec hash_hex(kind(), %{optional(String.t()) => JSON.value()}) :: String.t()

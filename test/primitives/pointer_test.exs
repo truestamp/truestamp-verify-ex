@@ -6,7 +6,6 @@ defmodule Truestamp.Verify.JSON.PointerTest do
   # value before its contents, members in JCS order and elements by index.
   use ExUnit.Case, async: true
 
-  alias Truestamp.Verify.JCS
   alias Truestamp.Verify.JSON.Pointer
   alias Truestamp.Verify.Test.ProofMutants
 
@@ -42,7 +41,7 @@ defmodule Truestamp.Verify.JSON.PointerTest do
     high = "\u{1F600}"
     wide = "\u{FF5A}"
     assert Pointer.compare([high], [wide]) == :lt
-    assert JCS.encode(%{high => 1, wide => 2}) == ~s({"#{high}":1,"#{wide}":2})
+    assert RFC8785.encode!(%{high => 1, wide => 2}) == ~s({"#{high}":1,"#{wide}":2})
 
     assert Pointer.compare(["witnesses"], ["type"]) == :gt
     assert Pointer.compare(["a"], ["ab"]) == :lt

@@ -40,7 +40,7 @@ defmodule Truestamp.Verify.Conformance do
   """
 
   alias Truestamp.Verify
-  alias Truestamp.Verify.{Fault, Instant, JCS, JSON, ReadError, Rejection, Report, Spec}
+  alias Truestamp.Verify.{Fault, Instant, JSON, ReadError, Rejection, Report, Spec}
   alias Truestamp.Verify.KeyringSources
   alias Truestamp.Verify.Readers.Replay
   alias Truestamp.Verify.Spec.Data
@@ -452,6 +452,6 @@ defmodule Truestamp.Verify.Conformance do
         %{"id" => id, "output" => kase |> run(vectors) |> output(output_options(kase, vectors))}
       end
 
-    JCS.encode(entries) <> "\n"
+    RFC8785.encode!(entries) <> "\n"
   end
 end

@@ -77,9 +77,9 @@ defmodule Truestamp.Verify.WalkthroughTest do
   @keyless "Keyless      the signature was checked only against the key the document " <>
              "carries (SPEC.md 8.3)\n"
 
-  # A module of the verifier's own primitives, a test-only helper, a JSON decoder, or an
-  # Erlang primitive, named in a code cell.
-  @primitive ~r/:crypto|:public_key|:json\b|:erlang\.(md5|crc32|phash2?)\b|\b(JCS|Hash|Ed25519|Merkle|Prefixes|KeyId|ItemCode|Base64URL|Binary64|Bitcoin|Signing|StrictJSON|Jason|JSON)\b|\.Test\./
+  # A module of the verifier's own primitives, its JCS library, a test-only helper, a JSON
+  # decoder, or an Erlang primitive, named in a code cell.
+  @primitive ~r/:crypto|:public_key|:json\b|:erlang\.(md5|crc32|phash2?)\b|\b(RFC8785|Hash|Ed25519|Merkle|Prefixes|KeyId|ItemCode|Base64URL|Binary64|Bitcoin|Signing|StrictJSON|Jason|JSON)\b|\.Test\./
   # A call or a capture of a function whose name says it hashes, signs, verifies or decodes,
   # with or without a prefix (`url_decode64`, `block_hash`, `&Base.decode16!/1`). A call
   # through apply/3 names no function, so the scan covers calls by name only.
@@ -148,7 +148,7 @@ defmodule Truestamp.Verify.WalkthroughTest do
     # The patterns catch what they are for, and pass the library's entry points only.
     for mutant <- [
           ":crypto.hash(:sha256, bytes)",
-          "Truestamp.Verify.JCS.encode(proof)",
+          "RFC8785.encode!(proof)",
           "Truestamp.Merkle.walk(leaf, path, root)",
           "Truestamp.Verify.Hash.hash(:block_hash, record)",
           "Truestamp.Verify.Ed25519.verify(k, m, v)",

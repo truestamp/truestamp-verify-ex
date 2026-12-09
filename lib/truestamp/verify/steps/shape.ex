@@ -43,7 +43,7 @@ defmodule Truestamp.Verify.Steps.Shape do
   | check 6 | `constructions`, the mode; in full mode `constructions_digest`, the d it computed, and in reference mode `declared`, the d of the URL |
   """
 
-  alias Truestamp.Verify.{Instant, JCS, Layout, Row, Run, Schema}
+  alias Truestamp.Verify.{Instant, Layout, Row, Run, Schema}
   alias Truestamp.Verify.JSON.Pointer
   alias Truestamp.Verify.Spec.Constructions
 
@@ -177,7 +177,7 @@ defmodule Truestamp.Verify.Steps.Shape do
   defp constructions(proof) do
     case Map.fetch(proof, "constructions") do
       :error -> {:ok, %{"constructions" => "none"}}
-      {:ok, text} when is_map(text) -> full(sha256_hex(JCS.encode(text)))
+      {:ok, text} when is_map(text) -> full(sha256_hex(RFC8785.encode!(text)))
       {:ok, url} when is_binary(url) -> reference(reference_digest(url))
     end
   end
